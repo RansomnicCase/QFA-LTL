@@ -1,4 +1,6 @@
-# QFA-LTL: Hardware-Aware Temporal Verification for NISQ Quantum Programs
+# TempoQ: Hardware-Aware Temporal Verification for NISQ Quantum Programs
+
+*TempoQ is the product name; QFA-LTL (quantum finite automata + linear temporal logic) is the underlying method.*
 
 **A project explainer document — source material for the project presentation (15 slides / 10 minutes).**
 Each major heading below corresponds to one required section of the presentation so the deck can be built directly from this file.
@@ -9,7 +11,7 @@ Each major heading below corresponds to one required section of the presentation
 
 | Field | Value |
 |---|---|
-| **Project Title** | QFA-LTL: A Hardware-Aware Verification Framework for NISQ-Era Quantum Programs Using Quantum Finite Automata and Linear Temporal Logic |
+| **Project Title** | TempoQ: A Hardware-Aware Verification Framework for NISQ-Era Quantum Programs Using Quantum Finite Automata and Linear Temporal Logic |
 | **Team Members** | Akshat Aggarwal (102303488), Yash Agnihotri (102303489), Chirag Bagga (102303xxx) |
 | **Project Mentor** | Prof. Ajay Loura |
 | **Course / Context** | BE Capstone Project |
@@ -32,7 +34,7 @@ Existing quantum testing tools (e.g. property-based testing frameworks, statisti
 
 ### 1.2 Project Scope
 
-QFA-LTL builds a **test-oracle generation and verification framework** that:
+TempoQ builds a **test-oracle generation and verification framework** that:
 - Accepts a quantum circuit (Qiskit `QuantumCircuit`, OpenQASM, or Python source) and a **temporal correctness property** written in a restricted Linear Temporal Logic (LTL).
 - Models circuit evolution as a **Quantum Finite Automaton (QFA)** and the LTL property as a **Büchi-style spec automaton**, whose **product construction** enables reachability-based threshold derivation.
 - Dynamically computes a **noise-aware, hardware-calibrated pass/fail threshold** for each run instead of relying on a hand-picked constant.
@@ -68,7 +70,7 @@ Out of scope (for the current phase): full LTL (only bounded/unbounded `F` and `
 - **Classical software testing** relies on deterministic oracles; this fails for quantum programs because outputs are inherently probabilistic.
 - **Statistical model checking** approaches (e.g. quantum program testing based on repeated sampling + hypothesis testing) provide statistical confidence bounds but typically assume a *known, static* noise model rather than *querying the live hardware calibration state*.
 - **Property-based / metamorphic testing** for quantum programs (mutation-based fault injection) informs our **bug-injection benchmark methodology** (Section 4.2) but does not itself solve the adaptive-threshold problem.
-- **Formal LTL/CTL model checking** of quantum systems exists in theory (quantum Markov chains, QCTL) but is generally too heavyweight for per-circuit CI-style test oracles — QFA-LTL deliberately restricts LTL to a lightweight, decidable fragment (`F`/`G` over probability predicates) that is cheap enough to evaluate on every test run while still expressing the safety/liveness properties (reachability and invariance) that matter for quantum-program correctness.
+- **Formal LTL/CTL model checking** of quantum systems exists in theory (quantum Markov chains, QCTL) but is generally too heavyweight for per-circuit CI-style test oracles — TempoQ deliberately restricts LTL to a lightweight, decidable fragment (`F`/`G` over probability predicates) that is cheap enough to evaluate on every test run while still expressing the safety/liveness properties (reachability and invariance) that matter for quantum-program correctness.
 
 **Gap addressed:** no existing lightweight tool combines (a) a temporal-logic specification language for quantum measurement outcomes, (b) an automaton-theoretic construction for deriving thresholds from reachability, and (c) *real-time* hardware recalibration of that threshold before every verification run.
 
@@ -86,7 +88,7 @@ flowchart TB
         WEB[FastAPI + Web UI<br/>webapp/app.py]
     end
 
-    subgraph Core["QFA-LTL Engine (src/qfa_verify)"]
+    subgraph Core["TempoQ Engine (src/qfa_verify)"]
         LTLP[LTL Parser<br/>ltl/parser.py — Lark grammar]
         SPEC[Spec-QFA Builder<br/>qfa/spec_automaton.py — Büchi automaton]
         CQFA[Circuit-QFA Compiler<br/>qfa/circuit_compiler.py]
@@ -357,7 +359,7 @@ pie title Objective Completion Status
 
 | Date | Milestone |
 |---|---|
-| 2026-02-14 | Initial commit — core QFA-LTL framework, Adaptive Safety Anchors |
+| 2026-02-14 | Initial commit — core TempoQ framework, Adaptive Safety Anchors |
 | 2026-02-14 – 02-15 | Custom circuit support, Zero-Knowledge Calibration, `.py`/`.qasm`/JSON report support |
 | 2026-02-16 | Adversarial noise injection module + stress-test script |
 | 2026-02-20 – 02-22 | Backend/report refinements |

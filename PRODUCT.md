@@ -8,11 +8,11 @@ web
 
 ## Users
 
-QFA-LTL serves two audiences equally. Quantum verification researchers use the console to run and compare experiments under different noise conditions. Students and evaluators use the web demo to try the research method and understand its output through a real circuit run.
+TempoQ serves two audiences equally. Quantum verification researchers use the console to run and compare experiments under different noise conditions. Students and evaluators use the web demo to try the research method and understand its output through a real circuit run.
 
 ## Product Purpose
 
-QFA-LTL tests whether measured behavior from a noisy quantum circuit satisfies a temporal statistical specification. The Verification Console makes the same verifier used by the CLI available in a browser. A first-time user can start with a reference circuit and interpret the resulting evidence. A researcher can configure a run and retain the exact report for comparison.
+TempoQ tests whether measured behavior from a noisy quantum circuit satisfies a temporal statistical specification. The Verification Console makes the same verifier used by the CLI available in a browser. A first-time user can start with a reference circuit and interpret the resulting evidence. A researcher can configure a run and retain the exact report for comparison.
 
 ## Positioning
 
@@ -31,7 +31,7 @@ Typical use starts with a reference circuit, its LTL property, and a backend noi
 
 ## Brand Commitments
 
-Use the QFA-LTL name. Preserve the research framing and use the supplied websites as craftsmanship benchmarks for original work.
+Use the TempoQ name. Preserve the research framing and use the supplied websites as craftsmanship benchmarks for original work.
 
 ## Evidence on Hand
 

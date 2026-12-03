@@ -1,5 +1,5 @@
-# QFA-LTL Verification Console: one-command demo image.
-#   docker compose up        (or: docker build -t qfa-ltl . && docker run -p 8001:8001 qfa-ltl)
+# TempoQ Verification Console: one-command demo image.
+#   docker compose up        (or: docker build -t tempoq . && docker run -p 8001:8001 tempoq)
 # Then open http://localhost:8001
 FROM python:3.12-slim
 

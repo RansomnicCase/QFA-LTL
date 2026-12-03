@@ -1,11 +1,11 @@
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pathlib import Path
 import traceback
 
-app = FastAPI(title="QFA-LTL Verification Console")
+app = FastAPI(title="TempoQ Verification Console")
 
 # Allow local dev origins
 app.add_middleware(
@@ -65,8 +65,24 @@ def _get_verifier(backend_name: str):
 
 
 @app.get("/", response_class=HTMLResponse)
-def index():
+def landing(request: Request):
+    """Landing page. Old console links (``/?api=...``, ``/?demo=...``) still
+    open the console, so bookmarks from before the landing page keep working."""
+    if request.query_params:
+        return RedirectResponse(f"/app?{request.query_params}", status_code=307)
+    return FileResponse("webapp/static/landing.html")
+
+
+@app.get("/app", response_class=HTMLResponse)
+def console():
+    """The Verification Console."""
     return FileResponse("webapp/static/index.html")
+
+
+@app.get("/console", include_in_schema=False)
+def console_alias(request: Request):
+    query = f"?{request.query_params}" if request.query_params else ""
+    return RedirectResponse(f"/app{query}", status_code=307)
 
 
 @app.post("/api/run")

@@ -1,10 +1,10 @@
-# QFA–LTL desktop instrument
+# TempoQ desktop instrument
 
-The QFA–LTL console is a digital optical comparator. The page is organized around the relationship between a measured metric and its adaptive anchor. The experiment settings are on the same plane as the dial. The source circuit is plotted on a full-width indigo field below, and returned evidence reads as a compact research record.
+The TempoQ console is a digital optical comparator. The page is organized around the relationship between a measured metric and its adaptive anchor. The experiment settings are on the same plane as the dial. The source circuit is plotted on a full-width indigo field below, and returned evidence reads as a compact research record.
 
 ## What the references contributed
 
-| Reference | Visual reading | Principle used in QFA–LTL |
+| Reference | Visual reading | Principle used in TempoQ |
 | --- | --- | --- |
 | Lando Norris | The asymmetric helmet cutaways and repeated fluorescent green unify the whole composition. Oversized silhouette and sparse edge controls make the hero legible in an instant. | Give one scientific object the entire visual lead. Use the same pin-point accent on the scale, brand mark, and run action. |
 | Lusion | A quiet, typographic perimeter frames an expressive 3D composition. Dark and light materials make the render read at a distance, with scale and cropping doing more than decoration. | Divide the page into a pale comparator plane and a full-width dark plotting field. Let the functional diagram supply the detail. |

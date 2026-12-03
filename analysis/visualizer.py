@@ -1,6 +1,6 @@
 """
 Week 4: Visualization Engine
-Generates publication-ready figures from QFA-LTL experiment logs.
+Generates publication-ready figures from TempoQ experiment logs.
 """
 import json
 import matplotlib.pyplot as plt
@@ -54,7 +54,7 @@ class QFAVisualizer:
         matrix = matrix.reindex(index=['Correct', 'Buggy'], columns=['Pass', 'Fail'], fill_value=0)
         
         sns.heatmap(matrix, annot=True, fmt='d', cmap='Blues', cbar=False, annot_kws={"size": 14})
-        plt.title("QFA-LTL Classification Performance")
+        plt.title("TempoQ Classification Performance")
         
         path = self.plots_dir / "fig1_confusion_matrix.png"
         plt.savefig(path, bbox_inches='tight')

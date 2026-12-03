@@ -5,7 +5,7 @@ Shows the complementary questions:
 - QCEC (mqt.qcec): verifies the IDEAL unitary — 'is the circuit right?'
   on noise-free semantics. Detects ALL injected faults on ideal circuits,
   including the phase faults our measurement-based oracle cannot see.
-- QFA-LTL: verifies the NOISY MEASURED BEHAVIOR — 'is this run acceptable?'
+- TempoQ: verifies the NOISY MEASURED BEHAVIOR — 'is this run acceptable?'
   on noisy executions. Handles the question QCEC cannot: whether observed
   statistics satisfy a temporal spec under device noise.
 
@@ -33,7 +33,7 @@ def main():
         by_algo.setdefault(algo, {})[item['name']] = item['circuit']
 
     rows = []
-    print(f"{'Circuit':<34} {'QCEC (ideal)':>14} {'QFA-LTL (noisy)':>16}")
+    print(f"{'Circuit':<34} {'QCEC (ideal)':>14} {'TempoQ (noisy)':>16}")
     print('-' * 66)
     for algo, circuits in sorted(by_algo.items()):
         correct = circuits.get(f'{algo}_correct')
@@ -51,7 +51,7 @@ def main():
     n_ideal = sum(1 for _, d in rows if d)
     print('-' * 66)
     print(f"QCEC detects {n_ideal}/{n_total} injected faults on IDEAL circuits.")
-    print("QFA-LTL detects a subset on NOISY executions — the complement is the")
+    print("TempoQ detects a subset on NOISY executions — the complement is the")
     print("detectability frontier (see paper/phase1_results.md).")
 
 

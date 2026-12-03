@@ -2,7 +2,7 @@ import argparse
 from qfa_verify.experiments.orchestrator import SafetyOrchestrator
 
 def main():
-    parser = argparse.ArgumentParser(description="QFA-LTL benchmark suite runner")
+    parser = argparse.ArgumentParser(description="TempoQ benchmark suite runner")
     parser.add_argument("--backend", default="fake_brisbane")
     parser.add_argument("--shots", type=int, default=1024)
     parser.add_argument("--reps", type=int, default=5)

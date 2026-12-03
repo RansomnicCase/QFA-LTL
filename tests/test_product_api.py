@@ -89,7 +89,7 @@ def test_run_store_roundtrip(tmp_path):
 def test_exports(tmp_path):
     run = RunStore(tmp_path / "runs.db").save(_run(3))
     md = run_to_markdown(run)
-    assert md.startswith("# QFA-LTL verification report: PASS")
+    assert md.startswith("# TempoQ verification report: PASS")
     assert "## How the verdict was reached" in md and "| `000` | 500 |" in md
     rows = list(csv.DictReader(io.StringIO(runs_to_csv([run]))))
     assert rows[0]["verdict"] == "pass" and rows[0]["strength"] == "clear"

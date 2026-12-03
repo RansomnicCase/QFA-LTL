@@ -1,4 +1,4 @@
-"""Product API (v1) for the QFA-LTL Verification Console.
+"""Product API (v1) for the TempoQ Verification Console.
 
 Adds, without changing the existing /api/verify and /api/run contracts:
 
@@ -397,7 +397,7 @@ def build_router(store: Optional[RunStore] = None) -> APIRouter:
     def export_all_csv(limit: int = Query(1000, ge=1, le=10000)):
         body = runs_to_csv(get_store().all_full(limit))
         return Response(body, media_type="text/csv",
-                        headers={"Content-Disposition": 'attachment; filename="qfa-ltl-runs.csv"'})
+                        headers={"Content-Disposition": 'attachment; filename="tempoq-runs.csv"'})
 
     @router.get("/runs/{run_id}")
     def get_run(run_id: str):
@@ -409,7 +409,7 @@ def build_router(store: Optional[RunStore] = None) -> APIRouter:
     @router.get("/runs/{run_id}/export")
     def export_run(run_id: str, format: str = Query("md", pattern="^(json|md|csv)$")):
         run = get_run(run_id)
-        name = f"qfa-ltl-run-{run_id}"
+        name = f"tempoq-run-{run_id}"
         if format == "json":
             return Response(run_to_json(run), media_type="application/json",
                             headers={"Content-Disposition": f'attachment; filename="{name}.json"'})

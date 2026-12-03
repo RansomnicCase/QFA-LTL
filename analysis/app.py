@@ -4,8 +4,8 @@ import json
 import os
 import plotly.express as px
 
-st.set_page_config(page_title="QFA-LTL Dashboard", layout="wide")
-st.title("🛡️ QFA-LTL Framework Analysis")
+st.set_page_config(page_title="TempoQ Dashboard", layout="wide")
+st.title("🛡️ TempoQ Framework Analysis")
 
 exp_dir = "outputs/experiments"
 files = [f for f in os.listdir(exp_dir) if f.endswith('.json')]
