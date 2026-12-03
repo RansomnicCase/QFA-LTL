@@ -64,6 +64,8 @@ class IBMRunner:
         self.optimization_level = optimization_level
         self.manifest_dir = manifest_dir
         self.last_manifest_path: Optional[str] = None
+        self.last_circuit_stats: Dict[str, Dict] = {}
+        self.last_probe_job_id: Optional[str] = None
         if local_testing:
             print("🧪 IBMRunner in local testing mode (SamplerV2 on fake backends, no credits used)")
             return
@@ -148,6 +150,9 @@ class IBMRunner:
             print(f"📤 Submitted job {job.job_id()} to {resolved_name} ({len(pubs)} circuits x {shots} shots)")
 
         circuit_stats = {name: self._circuit_stats(qc) for name, qc in isa.items()}
+        # Kept so the layout-aware ZKC probe can measure noise on exactly the
+        # qubit pairs each circuit runs on.
+        self.last_circuit_stats = circuit_stats
         used_qubits = sorted({q for st in circuit_stats.values() for q in st["physical_qubits"]})
         calibration = self._calibration_snapshot(backend, used_qubits, circuit_stats)
         self.last_manifest_path = self._write_manifest(
@@ -288,6 +293,41 @@ class IBMRunner:
             return None
 
     # ----------------------------------------------------------- ZKC probe
+    def run_zkc_probes(self, backend_name: str, edges: List[List[int]],
+                       shots: int = 4096) -> Dict[tuple, float]:
+        """Bell-state ZKC probe on each physical qubit pair, in ONE job.
+
+        Returns {(a, b): ε} with ε = 1 - P(00 or 11). This is the
+        layout-aware probe: noise is measured on the couplers a circuit
+        actually uses, not on an arbitrary pair of the chip, so a circuit
+        placed on worse-than-average qubits gets a correspondingly lenient
+        threshold (and vice versa).
+        """
+        edges = [tuple(e) for e in dict.fromkeys(tuple(e) for e in edges)]
+        if not edges:
+            return {}
+        backend = self.get_backend(backend_name)
+        pubs = []
+        for a, b in edges:
+            probe = QuantumCircuit(2)
+            probe.h(0)
+            probe.cx(0, 1)
+            probe.measure_all()
+            pubs.append((transpile(probe, backend, initial_layout=[a, b],
+                                   optimization_level=self.optimization_level,
+                                   seed_transpiler=self.seed),))
+        job = self._sampler(backend, shots).run(pubs, shots=shots)
+        print(f"📤 Submitted layout-aware ZKC probe job {job.job_id()} to {backend.name} "
+              f"({len(pubs)} qubit pairs x {shots} shots)")
+        out = {}
+        for edge, pub_result in zip(edges, job.result()):
+            counts = pub_result.join_data().get_counts()
+            total = sum(counts.values()) or 1
+            fidelity = (counts.get("00", 0) + counts.get("11", 0)) / total
+            out[edge] = float(max(0.001, 1.0 - fidelity))
+        self.last_probe_job_id = job.job_id()
+        return out
+
     def run_zkc_probe(self, backend_name: str, shots: int = 4096,
                       physical_qubits: Optional[List[int]] = None) -> float:
         """Bell-state ZKC probe on the device; returns measured loss ε = 1 - F."""

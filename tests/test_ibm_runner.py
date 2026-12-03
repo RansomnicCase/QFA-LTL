@@ -57,3 +57,45 @@ def test_manifest_records_calibration_and_stats(tmp_path):
     assert "qiskit" in m["qiskit_versions"]
     counts = json.loads(Path(runner.last_manifest_path.replace("_jobs.json", "_counts.json")).read_text())
     assert counts[0]["counts"] == res[0].counts
+
+
+def test_layout_probes_one_job_per_call(tmp_path):
+    runner = IBMRunner(local_testing=True, seed=7, manifest_dir=str(tmp_path))
+    eps = runner.run_zkc_probes("fake_brisbane", [[0, 1], [1, 2], [0, 1]], shots=512)
+    assert set(eps) == {(0, 1), (1, 2)}
+    assert all(0.001 <= e < 0.3 for e in eps.values())
+    assert runner.last_probe_job_id
+
+
+def test_layout_mode_uses_circuit_edges_and_executed_volume(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    from src.qfa_verify.experiments.orchestrator import SafetyOrchestrator
+    o = SafetyOrchestrator(backend="fake_brisbane", use_ibm=True, seed=7,
+                           ibm_local_testing=True, probe_mode="layout")
+    o.runner.manifest_dir = str(tmp_path)
+    layout_eval = o.run_full_suite(backends=["fake_brisbane"], shots=256, reps=1,
+                                   strategy="derived", seed=7)
+    per_algo = o.probe_report["per_algo"]
+    stats = o.runner.last_circuit_stats
+    for algo, info in per_algo.items():
+        assert info["edges"] == stats[f"{algo}_correct"]["two_q_edges"]
+    # Every probed edge belongs to some correct circuit's layout.
+    used = {tuple(e) for n, s in stats.items() if n.endswith("_correct") for e in s["two_q_edges"]}
+    assert set(o.probe_report["edge_eps"]) == used
+    device_eval = o.evaluate_last_run("device")
+    assert len(device_eval) == len(layout_eval) == 24
+    assert o.probe_mode == "layout"  # restored after re-scoring
+    assert "device_eps" in o.probe_report
+
+
+def test_executed_volume_counts_isa_two_qubit_gates():
+    from qiskit import QuantumCircuit
+    from src.qfa_verify.experiments.orchestrator import SafetyOrchestrator
+    from src.qfa_verify.thresholds import count_2q_gates
+    o = SafetyOrchestrator(backend="fake_brisbane", use_ibm=True, ibm_local_testing=True)
+    o.runner.last_circuit_stats = {"ghz_correct": {"ops": {"ecr": 14, "rz": 3}, "two_q_edges": []}}
+    logical = QuantumCircuit(6)
+    v = o._executed_volume_circuit("ghz", logical)
+    assert count_2q_gates(v) == 14 and v.num_qubits == 6
+    o.probe_mode = "device"
+    assert o._executed_volume_circuit("ghz", logical) is None

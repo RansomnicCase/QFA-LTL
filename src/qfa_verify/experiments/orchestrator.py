@@ -11,11 +11,35 @@ from ..experiments.benchmarks import BenchmarkSuite, mutant_class
 from ..thresholds import ThresholdStrategy, AdaptiveZKC, DerivedAnchor, get_strategy
 
 
+class _ExecutedVolume:
+    """Minimal circuit-like object: count_ops() of the executed circuit."""
+
+    def __init__(self, ops: Dict[str, int], width: int):
+        self._ops = dict(ops)
+        self.num_qubits = width
+
+    def count_ops(self):
+        return self._ops
+
+
 class SafetyOrchestrator:
     def __init__(self, backend="fake_brisbane", use_ibm: bool = False, token: Optional[str] = None,
                  seed: Optional[int] = None, instance: Optional[str] = None,
-                 ibm_local_testing: bool = False):
+                 ibm_local_testing: bool = False, probe_mode: Optional[str] = None):
         self.backend = backend
+        # ZKC probe placement on IBM backends:
+        #   'layout' - layout-aware anchor: Bell probe on the qubit pairs each
+        #              family's transpiled correct circuit actually uses
+        #              (mean ε), AND gate volume V counted on that executed
+        #              circuit (routing SWAPs included). Both sides of
+        #              (1-ε)^V then describe the circuit that really ran.
+        #   'device' - original anchor: one Bell probe on the chip's first
+        #              coupled pair, V counted on the logical circuit
+        # The Aer simulator path keeps its original [0, 1] probe.
+        self.probe_mode = probe_mode or ('layout' if use_ibm else 'device')
+        if self.probe_mode not in ('layout', 'device'):
+            raise ValueError("probe_mode must be 'layout' or 'device'")
+        self.probe_report: Dict = {}
         self.use_ibm = use_ibm
         self.seed = seed
         
@@ -113,10 +137,16 @@ class SafetyOrchestrator:
             thresholds = self._diagnose_and_get_thresholds(results, strategy, suite_obj, holdout_fraction,
                                                             n_shots=shots)
             eval_results = self._evaluate_with_thresholds(results, thresholds, gray_margin=gray_margin)
-            
+            self._last_run = dict(results=results, strategy=strategy, suite_obj=suite_obj,
+                                  holdout_fraction=holdout_fraction, n_shots=shots,
+                                  gray_margin=gray_margin)
+
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             filename = self.results_dir / f"{backend}_{strategy.name}_{timestamp}.json"
             self._save_eval_results(eval_results, filename)
+            if self.probe_report:
+                self._save_eval_results(self._probe_report_json(thresholds),
+                                        filename.with_name(filename.stem + "_probe.json"))
             all_results_buffer.extend(eval_results)
 
         self._generate_report(all_results_buffer)
@@ -196,7 +226,10 @@ class SafetyOrchestrator:
             # which systematically underestimates the noise a real circuit sees.
             if isinstance(strategy, DerivedAnchor) and circuit is not None:
                 p_ideal = self._compute_ideal_probability(algo, circuit)
-                noise_estimate = self._zkc_probe_loss()
+                noise_estimate = self._zkc_probe_loss(algo)
+                executed = self._executed_volume_circuit(algo, circuit)
+                if executed is not None:
+                    circuit = executed
 
             if isinstance(strategy, AdaptiveZKC):
                 # Use mean of correct values as a proxy for noise estimate
@@ -217,7 +250,77 @@ class SafetyOrchestrator:
                 thresholds[algo] = strategy.compute_threshold(algo, cal_vals, circuit, noise_estimate)
         return thresholds
 
-    def _zkc_probe_loss(self) -> float:
+    def evaluate_last_run(self, probe_mode: str) -> List[Dict]:
+        """Re-score the last run's counts under another probe placement.
+
+        Reuses the same circuit executions (and cached probe results), so the
+        two probe modes are compared on identical data at no extra cost
+        beyond the probe circuits themselves.
+        """
+        run = getattr(self, '_last_run', None)
+        if run is None:
+            raise RuntimeError("No run to re-evaluate; call run_full_suite first.")
+        saved = self.probe_mode
+        self.probe_mode = probe_mode
+        try:
+            thresholds = self._diagnose_and_get_thresholds(
+                run['results'], run['strategy'], run['suite_obj'],
+                run['holdout_fraction'], n_shots=run['n_shots'])
+            evals = self._evaluate_with_thresholds(run['results'], thresholds,
+                                                   gray_margin=run['gray_margin'])
+        finally:
+            self.probe_mode = saved
+        print(f"\n🔁 Re-scored with probe_mode='{probe_mode}':")
+        self._generate_report(evals)
+        return evals
+
+    def _probe_report_json(self, thresholds: Dict) -> Dict:
+        rep = {k: v for k, v in self.probe_report.items() if k != 'edge_eps'}
+        rep['edge_eps'] = {f"{a}-{b}": e for (a, b), e in self.probe_report.get('edge_eps', {}).items()}
+        rep['mode'] = self.probe_mode
+        rep['thresholds'] = {k: float(v) for k, v in thresholds.items()}
+        return rep
+
+    def _executed_volume_circuit(self, algo: str, logical_circuit):
+        """Stand-in exposing the executed circuit's gate counts to the anchor.
+
+        Only in layout mode on IBM backends. Width stays the logical width
+        (the qubits the algorithm uses); the 2q count comes from the ISA
+        circuit, so SWAPs inserted by routing are charged to the volume.
+        """
+        if not (self.use_ibm and self.probe_mode == 'layout'):
+            return None
+        stats = (getattr(self.runner, 'last_circuit_stats', {}) or {}).get(f"{algo}_correct")
+        if not stats or 'ops' not in stats:
+            return None
+        return _ExecutedVolume(stats['ops'], logical_circuit.num_qubits)
+
+    def _layout_probe_loss(self, algo: str) -> Optional[float]:
+        """Mean Bell-probe loss over the qubit pairs used by {algo}_correct.
+
+        All correct circuits' pairs are probed together in one job on the
+        first call, then cached per backend. Returns None when the circuit
+        has no two-qubit gates (nothing pair-specific to measure).
+        """
+        stats_all = getattr(self.runner, 'last_circuit_stats', {}) or {}
+        stats = stats_all.get(f"{algo}_correct")
+        if not stats or not stats.get('two_q_edges'):
+            return None
+        cache = self.__dict__.setdefault('_edge_loss', {}).setdefault(self.backend, {})
+        wanted = [tuple(e) for name, st in stats_all.items() if name.endswith('_correct')
+                  for e in st.get('two_q_edges', [])]
+        missing = [e for e in dict.fromkeys(wanted) if e not in cache]
+        if missing:
+            cache.update(self.runner.run_zkc_probes(self.backend, missing, shots=4096))
+            self.probe_report['edge_eps'] = dict(cache)
+            self.probe_report['layout_probe_job'] = getattr(self.runner, 'last_probe_job_id', None)
+        edges = [tuple(e) for e in stats['two_q_edges']]
+        eps = float(np.mean([cache[e] for e in edges]))
+        self.probe_report.setdefault('per_algo', {})[algo] = {
+            'edges': [list(e) for e in edges], 'eps': eps}
+        return eps
+
+    def _zkc_probe_loss(self, algo: Optional[str] = None) -> float:
         """Run the ZKC Bell-state probe and return measured loss ε.
 
         Mirrors UniversalVerifier._calibrate_noise_floor: transpile a Bell
@@ -226,6 +329,15 @@ class SafetyOrchestrator:
         honest analog of real-device calibration that the derived anchor is
         calibrated against.
         """
+        if self.use_ibm and self.probe_mode == 'layout' and algo is not None \
+                and hasattr(self.runner, 'run_zkc_probes'):
+            try:
+                eps = self._layout_probe_loss(algo)
+                if eps is not None:
+                    print(f"📡 Layout-aware ZKC ε[{algo}] = {eps:.4f}")
+                    return eps
+            except Exception as e:
+                print(f"⚠️ Layout-aware probe failed for {algo} ({e}); falling back to device probe")
         if self.use_ibm and hasattr(self.runner, 'run_zkc_probe'):
             # Real hardware: measure the noise floor on the device itself
             # instead of silently falling back to the 2% default.
@@ -234,6 +346,7 @@ class SafetyOrchestrator:
                 if self.backend not in cache:
                     cache[self.backend] = self.runner.run_zkc_probe(self.backend, shots=4096)
                     print(f"📡 Hardware ZKC probe loss ε = {cache[self.backend]:.4f}")
+                    self.probe_report['device_eps'] = cache[self.backend]
                 return cache[self.backend]
             except Exception as e:
                 print(f"⚠️ Hardware ZKC probe failed ({e}); using ε = 0.02")
@@ -386,7 +499,7 @@ class SafetyOrchestrator:
             })
         return evaluated
 
-    def _save_eval_results(self, results: List[Dict], filename: Path):
+    def _save_eval_results(self, results, filename: Path):
         with open(filename, 'w') as f: json.dump(results, f, indent=2)
 
     def _generate_report(self, all_results: List[Dict]):
