@@ -383,3 +383,53 @@ pre { max-height: 270px; overflow: auto; border-top: 1px solid var(--soft-rule);
 .brand img { width: 46px; height: auto; }
 .intro, .help, .explain-detail, .explain-story, .method p, .demo-story, .caveats li, .explain-steps p { font-family: var(--text); font-size: 1.02em; }
 .intro { font-size: 1.04rem; }
+
+/* ---------- Smoothness (Dec 2026) ---------- */
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+:where(section, [id]) { scroll-margin-top: 16px; }
+[tabindex="-1"]:focus { outline: none; }
+
+/* Mode selector: a single pill slides to the chosen mode. */
+.segmented { position: relative; isolation: isolate; }
+.segmented::before { content: ""; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 10px) / 3); background: var(--ink); transition: translate 380ms cubic-bezier(.16, 1, .3, 1); }
+.segmented:has(label:nth-child(2) input:checked)::before { translate: calc(100% + 3px) 0; }
+.segmented:has(label:nth-child(3) input:checked)::before { translate: calc(200% + 6px) 0; }
+.segmented input:checked + span { background: transparent; }
+.segmented span { transition: color 260ms ease, background-color 200ms ease; }
+.segmented label:hover input:not(:checked) + span { background: transparent; color: var(--verm); }
+
+/* Panels that appear on a mode switch or a new result ease in instead of
+   popping. Elements leaving [hidden] restart these animations by themselves. */
+@keyframes panel-in { from { opacity: 0; transform: translateY(10px); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(14px); } }
+#custom, #qasm-panel, #preset, #circuit-setting, .qasm-preview { animation: panel-in 460ms cubic-bezier(.16, 1, .3, 1) both; }
+#custom > *, #qasm-panel > * { animation: fade-up 520ms cubic-bezier(.16, 1, .3, 1) both; }
+#custom > :nth-child(2), #qasm-panel > :nth-child(2) { animation-delay: 50ms; }
+#custom > :nth-child(3), #qasm-panel > :nth-child(3) { animation-delay: 100ms; }
+#custom > :nth-child(4), #qasm-panel > :nth-child(4) { animation-delay: 150ms; }
+#custom > :nth-child(5), #qasm-panel > :nth-child(5) { animation-delay: 200ms; }
+.explain.enter, .report.enter { animation: fade-up 620ms cubic-bezier(.16, 1, .3, 1) both; }
+.explain.enter .explain-steps li { animation: fade-up 560ms cubic-bezier(.16, 1, .3, 1) both; }
+.explain.enter .explain-steps li:nth-child(2) { animation-delay: 70ms; }
+.explain.enter .explain-steps li:nth-child(3) { animation-delay: 140ms; }
+.explain.enter .explain-steps li:nth-child(4) { animation-delay: 210ms; }
+.explain.enter .explain-steps li:nth-child(5) { animation-delay: 280ms; }
+.history tbody tr { animation: fade-up 420ms cubic-bezier(.16, 1, .3, 1) both; }
+.status { transition: color 300ms ease; }
+
+/* Gentle hover and press feedback everywhere */
+.run-button { transition: background-color 180ms, transform 160ms ease; }
+.run-button:active { transform: scale(.985); }
+.run-button svg { transition: transform 260ms cubic-bezier(.16, 1, .3, 1); }
+.run-button:hover svg { transform: translateX(5px); }
+.demo { transition: border-color 180ms, background-color 180ms, transform 240ms cubic-bezier(.16, 1, .3, 1); }
+.demo:hover:enabled { transform: translateY(-3px); }
+.masthead nav a { transition: color 160ms; }
+.ghost-button { transition: background-color 160ms, color 160ms; }
+.setting :is(select, input:not([type="range"], [type="radio"])) { transition: border-color 160ms, box-shadow 160ms; }
+.setting :is(select, input:not([type="range"], [type="radio"])):focus { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(169, 49, 30, .12); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .segmented::before { transition: none; }
+}

@@ -365,6 +365,7 @@ function paintExplanation(data) {
   const m = ex.margin ?? {};
   const scenario = SCENARIOS.find(item => item.id === data.scenario);
   explain.hidden = false;
+  replayEntrance(explain);
   explain.innerHTML = `
     <div class="section-line"><h2 id="explain-title">Why it ${pass ? 'passed' : 'failed'}</h2>
       <span class="chip" data-verdict="${safe(data.verdict)}">${pass ? 'Pass' : 'Fail'}${m.strength ? ` · ${safe(STRENGTH[m.strength])}` : ''}</span></div>
@@ -410,6 +411,7 @@ function paintReport(data) {
       <code>Run ${safe(data.id)}</code></div>` : '';
 
   report.hidden = false;
+  replayEntrance(report);
   report.innerHTML = `
     <div class="section-line"><h2>Run evidence</h2><span>${data.verdict === 'pass' ? 'Pass' : 'Fail'}</span></div>
     <div class="evidence-grid">
@@ -653,3 +655,26 @@ api(`${API}/health`).then(health => {
 }).catch(() => {});
 
 loadHistory();
+
+// Panels that re-render in place (explanation, report) replay their entrance
+// so each new result visibly arrives instead of swapping instantly.
+function replayEntrance(el) {
+  el.classList.remove('enter');
+  void el.offsetWidth;
+  el.classList.add('enter');
+}
+
+// Smooth in-page navigation for every hash link (masthead, "guided demo",
+// "Why this verdict"), with focus moved to the target for keyboard users.
+const smoothOK = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link || link.getAttribute('href').length < 2) return;
+  const target = document.querySelector(link.getAttribute('href'));
+  if (!target) return;
+  event.preventDefault();
+  target.scrollIntoView({ behavior: smoothOK ? 'smooth' : 'auto', block: 'start' });
+  history.replaceState(null, '', link.getAttribute('href'));
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: true });
+});
