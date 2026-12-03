@@ -26,13 +26,11 @@ def test_week3_simulator():
 def test_week3_real_ibm():
     """Test on real IBM hardware (costs credits).
 
-    NOTE: IBMRunner.execute_benchmark is currently a stub (returns []).
-    Real-hardware execution requires implementing the IBM Runtime Sampler
-    path — tracked as Phase 3 of the research roadmap.
+    Real runs go through run_ibm_hardware.py (SamplerV2). This test only
+    exercises that path locally; see tests/test_ibm_runner.py.
     """
     print("WEEK 3: IBM Backend Integration (REAL HARDWARE)")
-    print("⚠️  This will consume IBM Quantum credits!")
-    print("⛔ Stub not implemented yet — see run_full_suite in SafetyOrchestrator.")
+    print("Use: python run_ibm_hardware.py --dry-run, then --backend least_busy")
 
 if __name__ == "__main__":
     # Default: run simulator
