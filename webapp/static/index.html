@@ -14,7 +14,7 @@
   <header class="masthead page-width">
     <a class="brand" href="/" aria-label="QFA-LTL home"><img src="/static/mark.svg" width="30" height="30" alt=""><span>QFA–LTL</span></a>
     <span class="mast-purpose">Noise-adaptive circuit verification</span>
-    <nav aria-label="Console"><a href="#circuit">Circuit trace</a><a href="#method">Method</a><a href="https://github.com/RansomnicCase/QFA-LTL">Source <span aria-hidden="true">↗</span></a></nav>
+    <nav aria-label="Console"><a href="#demos">Demos</a><a href="#history">History</a><a href="#circuit">Circuit trace</a><a href="#method">Method</a><a href="/docs">API <span aria-hidden="true">↗</span></a><a href="https://github.com/RansomnicCase/QFA-LTL">Source <span aria-hidden="true">↗</span></a></nav>
   </header>
   <main>
     <div class="instrument page-width">
@@ -31,19 +31,27 @@
       </section>
       <section class="setup" id="setup" aria-labelledby="setup-title">
         <h1 id="setup-title">Quantum<br>verification<span>.</span></h1>
-        <p class="intro">Test noisy quantum circuits against temporal specifications.</p>
+        <p class="intro">Test noisy quantum circuits against temporal specifications. Pick a circuit, or start with a <a href="#demos">guided demo</a>.</p>
         <form id="setup-form">
           <fieldset id="settings">
-            <div class="setting">
-              <label for="circuit-input">Circuit</label><select id="circuit-input" name="circuit"></select>
-            </div>
             <fieldset class="setting mode">
-              <legend class="sr">Specification mode</legend><span aria-hidden="true">Mode</span>
+              <legend class="sr">Circuit source and specification mode</legend><span aria-hidden="true">Mode</span>
               <div class="segmented">
                 <label><input type="radio" name="mode" value="example" checked><span>Preset</span></label>
                 <label><input type="radio" name="mode" value="custom"><span>Custom</span></label>
+                <label><input type="radio" name="mode" value="qasm"><span>Your circuit</span></label>
               </div>
             </fieldset>
+            <div class="setting" id="circuit-setting">
+              <label for="circuit-input">Circuit</label><select id="circuit-input" name="circuit"></select>
+            </div>
+            <div id="qasm-panel" hidden>
+              <div class="setting"><label for="qasm-name">Circuit name</label><input id="qasm-name" name="qasmName" placeholder="My circuit" autocomplete="off" maxlength="80"></div>
+              <label class="qasm-label" for="qasm">OpenQASM 2.0 <small>up to 12 qubits, with measurements</small></label>
+              <textarea id="qasm" name="qasm" rows="7" spellcheck="false" autocomplete="off"></textarea>
+              <div class="qasm-actions"><button type="button" id="inspect-qasm" class="ghost-button">Check circuit</button><span id="qasm-status" role="status"></span></div>
+              <div id="qasm-preview" class="qasm-preview" hidden></div>
+            </div>
             <div class="preset" id="preset">
               <span id="preset-metric"></span><code id="preset-spec"></code><small id="preset-target"></small>
             </div>
@@ -51,8 +59,9 @@
               <div class="setting"><label for="spec">LTL specification</label><input id="spec" name="spec" spellcheck="false" autocomplete="off" aria-describedby="spec-help"></div>
               <div class="setting"><label for="metric">Success metric</label><select id="metric" name="metric"><option value="probability">Probability</option><option value="parity">Parity</option><option value="expectation">Expectation</option></select></div>
               <div class="setting"><label for="target">Target override</label><input id="target" name="target" type="text" placeholder="e.g. 000,111" autocomplete="off" spellcheck="false"></div>
-              <p class="help" id="spec-help">Use F for eventually or G for always. For multiple basis states, enter a comma-separated target override.</p>
+              <p class="help" id="spec-help">Use F for eventually or G for always, with <code>&gt;</code> for states you want and <code>&lt;</code> for states that should stay rare. For multiple basis states, enter a comma-separated target override.</p>
             </div>
+            <div class="setting"><label for="shots">Shots</label><select id="shots" name="shots"><option value="1024">1,024 · fast</option><option value="4096">4,096</option><option value="8192">8,192 · tighter margin</option></select></div>
             <div class="setting"><label for="backend">Noise model</label><select id="backend" name="backend"><option value="fake_brisbane">Fake Brisbane</option><option value="fake_sherbrooke">Fake Sherbrooke</option></select></div>
             <div class="setting noise-setting">
               <label for="noise">Injected noise</label>
@@ -64,6 +73,13 @@
         </form>
       </section>
     </div>
+
+    <section id="explain" class="page-width explain" aria-labelledby="explain-title" hidden></section>
+
+    <section id="demos" class="page-width demos" aria-labelledby="demos-title">
+      <div class="section-line"><h2 id="demos-title">Guided demos</h2><span>Seeded runs · same verdict every time</span></div>
+      <ol id="demo-list" class="demo-list"></ol>
+    </section>
 
     <section class="trace-band" id="circuit" aria-labelledby="trace-title">
       <div class="page-width trace-content">
@@ -90,16 +106,21 @@
     </section>
 
     <section id="report" class="page-width report" aria-label="Verification report" hidden></section>
+    <section id="history" class="page-width history" aria-labelledby="history-title">
+      <div class="section-line"><h2 id="history-title">Run history</h2><span id="history-meta"></span></div>
+      <div id="history-body"></div>
+    </section>
     <section id="method" class="page-width method" aria-labelledby="method-title">
       <div><h2 id="method-title">How the anchor works</h2><p>The verifier calibrates, measures, then compares.</p></div>
       <div class="method-steps">
         <div><h3>Calibrate</h3><p>A Bell-state probe estimates loss on the mapped qubits.</p></div>
         <div><h3>Set the anchor</h3><p>The verifier combines probe loss with circuit volume to set the run’s threshold.</p></div>
         <div><h3>Compare</h3><p>Qiskit Aer samples the circuit with the selected noise model. The LTL predicate sets the direction of the comparison.</p></div>
+        <div><h3>Explain</h3><p>Every verdict says how far the measurement sat from the anchor, what would flip it, and what the check cannot see.</p></div>
       </div>
     </section>
   </main>
-  <footer class="page-width footer"><span>QFA–LTL</span><span>Qiskit Aer simulation · IBM backend noise models</span></footer>
+  <footer class="page-width footer"><span>QFA–LTL</span><span id="engine-info">Qiskit Aer simulation · IBM backend noise models</span></footer>
   <div id="announcement" class="sr" role="status"></div>
 </body>
 </html>

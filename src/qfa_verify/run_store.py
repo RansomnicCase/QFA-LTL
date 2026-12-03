@@ -77,8 +77,9 @@ class RunStore:
     def list(self, limit: int = 50, offset: int = 0, verdict: Optional[str] = None,
              circuit: Optional[str] = None) -> List[Dict[str, Any]]:
         """Newest first. Returns summary rows (no counts/explanation)."""
-        q = ("SELECT id, created_at, circuit, backend, spec, verdict, metric_value, threshold, label"
-             " FROM runs")
+        q = ("SELECT id, created_at, circuit, backend, spec, verdict, metric_value, threshold, label,"
+             " json_extract(payload, '$.circuit_name') AS circuit_name,"
+             " json_extract(payload, '$.metric') AS metric FROM runs")
         where, args = [], []
         if verdict:
             where.append("verdict = ?")

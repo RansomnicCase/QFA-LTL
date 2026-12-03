@@ -200,6 +200,26 @@ def build_router(store: Optional[RunStore] = None) -> APIRouter:
         t = max(0.05, round(best["probability"] * 0.9, 2))
         return f"F(prob(|{best['state']}>) > {t})"
 
+    def describe_layers(qc, source: str = "pasted OpenQASM") -> Dict[str, Any]:
+        """Same layer format as webapp/static/circuits.json, so the console's
+        circuit trace can draw pasted circuits too."""
+        from qiskit.converters import circuit_to_dag
+        layers = []
+        for layer in circuit_to_dag(qc).layers():
+            ops = []
+            for node in layer["graph"].op_nodes():
+                op = {"name": node.op.name,
+                      "qubits": [qc.find_bit(q).index for q in node.qargs],
+                      "bits": [qc.find_bit(b).index for b in node.cargs]}
+                try:
+                    if node.op.params:
+                        op["parameters"] = [float(v) for v in node.op.params]
+                except (TypeError, ValueError):
+                    pass
+                ops.append(op)
+            layers.append(ops)
+        return {"qubits": qc.num_qubits, "bits": qc.num_clbits, "source": source, "layers": layers}
+
     def circuit_summary(qc) -> Dict[str, Any]:
         ops = qc.count_ops()
         return {
@@ -250,7 +270,7 @@ def build_router(store: Optional[RunStore] = None) -> APIRouter:
         qc = parse_qasm(req.qasm)
         preview = ideal_preview(qc)
         return {"circuit": circuit_summary(qc), "ideal": preview,
-                "suggested_spec": suggest_spec(preview)}
+                "suggested_spec": suggest_spec(preview), "diagram": describe_layers(qc)}
 
     @router.post("/runs")
     def create_run(req: RunRequest):
@@ -361,6 +381,7 @@ def build_router(store: Optional[RunStore] = None) -> APIRouter:
         }
         if circuit_id == "custom":
             run["qasm"] = data["qasm"]
+            run["diagram"] = describe_layers(qc)
         if data.get("save", True):
             run = get_store().save(run)
         return run

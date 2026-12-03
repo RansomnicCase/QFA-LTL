@@ -112,20 +112,14 @@ All use seed 7, so they give the same verdict every time.
 | `ghz-impossible-spec` | Asking a correct GHZ for 70% on \|111⟩ fails, and the explanation says even a perfect run gives 50% | fail |
 | `bell-forbidden` | Upper-bound property `G(prob(\|01>) < 0.05)` on a Bell pair passes | pass |
 
-## Suggested UI wiring (for the console owner)
+## Console integration
 
-These are suggestions only; no file under `webapp/static/` was changed.
-
-1. Point `API_BASE` at `/api/v1/runs` (or keep `?api=`).
-2. Show `explanation.headline` and `summary` under the verdict, `steps` in a
-   collapsible "How we decided", and `caveats` as notes.
-3. A "Demo" picker from `catalog.scenarios` that posts `{scenario: id}`.
-4. A History tab from `GET /api/v1/runs`, reopening via `GET /api/v1/runs/{id}`.
-5. Download buttons linking to `/api/v1/runs/{id}/export?format=md|json`.
-6. A "Paste QASM" option that calls `/circuits/inspect` first to show the
-   ideal outcomes and `suggested_spec`.
-7. GHZ preset: `F(prob(|111>) > 0.7)` in `script.js` is unreachable (ideal
-   GHZ gives 0.5). The catalog uses `> 0.45`.
+The console in `webapp/static/` uses these endpoints directly: guided demos
+(`catalog.scenarios`), the "Why it passed/failed" panel (`explanation`), the
+"Your circuit" mode (`circuits/inspect`, including a `diagram` in the same
+layer format as `circuits.json` so the circuit trace draws pasted circuits),
+per-run downloads, and the run history table. `?api=` still overrides the run
+endpoint.
 
 ## Storage
 

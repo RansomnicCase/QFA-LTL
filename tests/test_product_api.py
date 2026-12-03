@@ -121,6 +121,7 @@ def test_inspect_qasm(client):
     assert r["circuit"]["num_qubits"] == 2 and r["circuit"]["two_qubit_gates"] == 1
     probs = {o["state"]: o["probability"] for o in r["ideal"]["top_outcomes"]}
     assert probs == pytest.approx({"00": 0.5, "11": 0.5})
+    assert r["diagram"]["qubits"] == 2 and r["diagram"]["layers"][0][0]["name"] == "h"
     assert r["suggested_spec"] in ("F(prob(|00>) > 0.45)", "F(prob(|11>) > 0.45)")
 
 

@@ -89,9 +89,25 @@ export function moveProbe(svg, fraction) {
 }
 
 export const GATE_NAMES = {
-  h: 'Hadamard', x: 'Pauli X', cx: 'Controlled X', cp: 'Controlled phase',
-  ry: 'Y rotation', barrier: 'Barrier', measure: 'Measurement',
+  h: 'Hadamard', x: 'Pauli X', y: 'Pauli Y', z: 'Pauli Z', s: 'S phase', sdg: 'S† phase',
+  t: 'T phase', tdg: 'T† phase', sx: '√X', rx: 'X rotation', ry: 'Y rotation', rz: 'Z rotation',
+  p: 'Phase', u: 'General rotation', u1: 'Phase', u2: 'U2 rotation', u3: 'General rotation',
+  cx: 'Controlled X', cy: 'Controlled Y', cz: 'Controlled Z', ch: 'Controlled Hadamard',
+  cp: 'Controlled phase', crx: 'Controlled X rotation', cry: 'Controlled Y rotation',
+  crz: 'Controlled Z rotation', cu1: 'Controlled phase', swap: 'Swap', ccx: 'Toffoli',
+  barrier: 'Barrier', measure: 'Measurement', reset: 'Reset',
 };
+
+// Short glyphs for gate faces. Anything unknown falls back to "G".
+const GATE_LABELS = {
+  h: 'H', x: 'X', y: 'Y', z: 'Z', s: 'S', sdg: 'S†', t: 'T', tdg: 'T†', sx: '√X',
+  rx: 'Rx', ry: 'Ry', rz: 'Rz', p: 'P', u: 'U', u1: 'U1', u2: 'U2', u3: 'U3', reset: '|0⟩',
+};
+// Controlled gates: control dot(s) on all but the last qubit, a face on the last.
+const CONTROLLED = {
+  cx: null, ccx: null, cy: 'Y', cz: 'Z', ch: 'H', cp: 'P', cu1: 'P', crx: 'Rx', cry: 'Ry', crz: 'Rz',
+};
+const isMulti = gate => gate.qubits.length > 1 && gate.name !== 'barrier';
 
 function circuitGate(operation, x, rail) {
   const { name, qubits, bits } = operation;
@@ -100,18 +116,26 @@ function circuitGate(operation, x, rail) {
   if (name === 'barrier') {
     return `<line class="trace-barrier" x1="${x}" y1="${Math.min(...locations) - 9}" x2="${x}" y2="${Math.max(...locations) + 9}"/>`;
   }
-  if (name === 'cx' || name === 'cp') {
-    const [control, target] = locations;
-    const glyph = name === 'cx'
+  if (name in CONTROLLED && locations.length > 1) {
+    const target = locations[locations.length - 1];
+    const face = CONTROLLED[name];
+    const glyph = face === null
       ? `<circle class="gate-face" cx="${x}" cy="${target}" r="8"/><path d="M${x - 5} ${target}h10m-5-5v10"/>`
-      : `<rect class="gate-face" x="${x - 12}" y="${target - 8}" width="24" height="16"/><text x="${x}" y="${target}">P</text>`;
-    return `<circle class="control-dot" cx="${x}" cy="${control}" r="3.5"/>${glyph}`;
+      : `<rect class="gate-face" x="${x - 12}" y="${target - 8}" width="24" height="16"/><text x="${x}" y="${target}">${face}</text>`;
+    const dots = locations.slice(0, -1).map(control => `<circle class="control-dot" cx="${x}" cy="${control}" r="3.5"/>`).join('');
+    return dots + glyph;
+  }
+  if (name === 'swap' && locations.length === 2) {
+    return locations.map(at => `<path d="M${x - 5} ${at - 5}l10 10m0-10l-10 10"/>`).join('');
   }
   if (name === 'measure') {
     return `<rect class="gate-face" x="${x - 14}" y="${y - 8}" width="28" height="16"/>
       <text x="${x}" y="${y}">M${bits[0]}</text>`;
   }
-  const label = { h: 'H', x: 'X', ry: 'Ry' }[name] ?? 'G';
+  if (locations.length > 1) {
+    return locations.map(at => `<rect class="gate-face" x="${x - 12}" y="${at - 8}" width="24" height="16"/><text x="${x}" y="${at}">G</text>`).join('');
+  }
+  const label = GATE_LABELS[name] ?? 'G';
   return `<rect class="gate-face" x="${x - 12}" y="${y - 8}" width="24" height="16"/>
     <text x="${x}" y="${y}">${label}</text>`;
 }
@@ -123,7 +147,7 @@ export function getCircuitSvg(circuit) {
   const width = Math.max(750, left + right + layers.length * 39);
   const height = Math.max(138, 54 + circuit.qubits * 20);
   const pitch = (width - left - right) / layers.length;
-  const spacing = Math.min(35, (height - 53) / (circuit.qubits - 1));
+  const spacing = circuit.qubits > 1 ? Math.min(35, (height - 53) / (circuit.qubits - 1)) : 35;
   const rail = index => 20 + index * spacing;
   const wires = Array.from({ length: circuit.qubits }, (_, index) => `
     <text x="15" y="${rail(index)}" class="wire-name">q${index}</text>
@@ -132,8 +156,8 @@ export function getCircuitSvg(circuit) {
     const x = left + pitch * (index + 0.5);
     // Draw multi-qubit connectors behind each gate face to keep coincident
     // single-qubit gates legible on busy layers.
-    const links = gates.filter(gate => gate.name === 'cx' || gate.name === 'cp').map(gate =>
-      `<path class="gate-link" d="M${x} ${rail(gate.qubits[0])}V${rail(gate.qubits[1])}"/>`).join('');
+    const links = gates.filter(isMulti).map(gate =>
+      `<path class="gate-link" d="M${x} ${rail(Math.min(...gate.qubits))}V${rail(Math.max(...gate.qubits))}"/>`).join('');
     return `<g class="layer" data-layer="${index + 1}">
       <rect class="layer-hit" x="${x - pitch / 2}" width="${pitch}" y="2" height="${height - 4}"/>
       <path class="layer-axis" d="M${x} 1V${height - 19}"/>
