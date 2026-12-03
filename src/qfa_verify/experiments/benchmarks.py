@@ -6,6 +6,51 @@ from qiskit import QuantumCircuit
 import numpy as np
 from typing import Dict, List, Tuple, Optional
 
+# Ground-truth class of every mutant, judged on the *ideal* (noiseless)
+# output distribution over the measured bits, which is all that a
+# counts-based verifier can see. Verified by exact statevector in
+# tests/test_quick_wins.py::test_mutant_classes_match_exact_tvd.
+#
+#   logic       - a real logic bug whose ideal output distribution differs
+#                 from the correct circuit (TVD > 0): detectable in principle.
+#   equivalent  - an equivalent mutant: same ideal output state as the correct
+#                 circuit, so it is not a bug at all for an output check.
+#   invisible   - a real logic bug (different unitary) whose output
+#                 distribution on this input is identical to the correct one
+#                 (TVD = 0): no Z-basis counts check can catch it.
+#   noise       - ideal-equivalent (TVD = 0) but adds physical decoherence;
+#                 a hardware-fault test, not a logic bug.
+MUTANT_CLASS = {
+    'grover_missing_diffusion': 'logic',
+    'grover_wrong_oracle': 'logic',
+    'grover_wrong_angle': 'logic',
+    'bv_wrong_secret': 'logic',
+    'bv_missing_hadamard': 'logic',
+    'bv_wrong_cnot': 'logic',
+    # QFT of |0000> is uniform whatever the phases or qubit order.
+    'qft_missing_swap': 'invisible',
+    'qft_wrong_phase': 'invisible',
+    'qft_missing_h': 'logic',
+    'ghz_missing_cnot': 'logic',
+    # Chain-CNOT and star-CNOT both prepare the same GHZ state.
+    'ghz_wrong_entanglement': 'equivalent',
+    'ghz_decoherence': 'noise',
+    'qaoa_wrong_gamma': 'logic',
+    'qaoa_insufficient_depth': 'logic',
+    'qaoa_wrong_problem': 'logic',
+    'dj_constant_function': 'logic',
+    'dj_wrong_measurement': 'logic',
+    'dj_incomplete_oracle': 'logic',
+}
+
+
+def mutant_class(circuit_name: str) -> str:
+    """'correct' for reference circuits, else the mutant's ground-truth class."""
+    if circuit_name.endswith('_correct'):
+        return 'correct'
+    return MUTANT_CLASS.get(circuit_name, 'logic')
+
+
 class BenchmarkSuite:
     """Generates benchmark circuits with injected faults and pairs them with LTL specs."""
     
@@ -22,6 +67,7 @@ class BenchmarkSuite:
             self.circuits.append({
                 "name": key,
                 "type": "correct" if "correct" in key else "buggy",
+                "mutant_class": mutant_class(key),
                 "circuit": circuit,
                 "ltl_spec": self._get_spec_for_alg(alg_base)
             })
@@ -139,7 +185,12 @@ class BenchmarkSuite:
                 if not (bug_type == 'missing_cnot' and i > 3):
                     qc.cx(0, i)
         if bug_type == 'decoherence':
-            for _ in range(100): qc.id(0)
+            # Idle qubit 0 for 50 us before measurement. This used to be 100
+            # `id` gates, but transpile() deletes identity gates, so the
+            # "buggy" circuit ran as the correct one. A `delay` survives
+            # transpilation and the backend noise model applies T1/T2
+            # relaxation to it (P(GHZ) drops ~0.84 -> ~0.76 on FakeBrisbane).
+            qc.delay(50, 0, unit='us')
         qc.measure(range(n), range(n))
         return qc
     
