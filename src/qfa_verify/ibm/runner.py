@@ -61,7 +61,7 @@ class SimulatorRunner(IBMRunner):
         results = []
         for name, qc in circuits.items():
             for i in range(reps):
-                t_qc = transpile(qc, sim)
+                t_qc = transpile(qc, sim, seed_transpiler=self.seed)
                 job = sim.run(t_qc, shots=shots)
                 counts = job.result().get_counts()
                 results.append(IBMJobResult(
