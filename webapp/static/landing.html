@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0c1f3a">
+  <meta name="theme-color" content="#07060d">
   <meta name="description" content="TempoQ checks noisy quantum circuits against temporal specifications, with a pass mark that adapts to how noisy the device is right now.">
   <title>TempoQ · Noise-adaptive quantum circuit testing</title>
   <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
@@ -13,6 +13,7 @@
   <script src="/static/landing.js" defer></script>
 </head>
 <body>
+  <div class="grain" aria-hidden="true"></div>
   <a class="skip" href="#main">Skip to content</a>
 
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -40,6 +41,25 @@
       </nav>
     </div>
 
+    <div class="cosmos" aria-hidden="true">
+      <svg id="burst" class="burst" viewBox="-500 -500 1000 1000"></svg>
+      <svg id="well" class="well" viewBox="0 0 1600 520" preserveAspectRatio="xMidYMax slice"></svg>
+      <svg class="orb" viewBox="-120 -120 240 240">
+        <defs>
+          <filter id="bloom" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <radialGradient id="core" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff6dc"/><stop offset=".45" stop-color="#ffb000"/><stop offset="1" stop-color="#ff4b1f" stop-opacity="0"/></radialGradient>
+        </defs>
+        <g filter="url(#bloom)" fill="none" stroke="#fff1d0" stroke-linecap="round">
+          <circle r="92" stroke-width="3.2"/>
+          <ellipse rx="92" ry="30" transform="rotate(-18)" stroke-width="1.6" stroke-opacity=".7"/>
+          <ellipse rx="92" ry="30" transform="rotate(62)" stroke-width="1.2" stroke-opacity=".45"/>
+          <path d="M0 0 40 -48" stroke-width="2.2"/>
+        </g>
+        <circle r="18" fill="url(#core)"/>
+        <circle cx="40" cy="-48" r="9" fill="#ffd84a" filter="url(#bloom)"/>
+      </svg>
+    </div>
+
     <div class="hero-grid wrap">
       <h1>Quantum tests that know how noisy the chip is today.</h1>
       <div class="hero-side">
@@ -63,7 +83,7 @@
         </div>
       </figcaption>
       <div class="monitor-body">
-        <canvas id="stream" width="1200" height="220" role="img" aria-label="Simulated shot stream with a windowed probability line and the pass mark"></canvas>
+        <div class="scope"><canvas id="stream" width="1200" height="220" role="img" aria-label="Simulated shot stream with a windowed probability line and the pass mark"></canvas></div>
         <dl class="readout" aria-live="polite">
           <div><dt>Shots</dt><dd id="r-shots">0</dd></div>
           <div><dt>Last 100 shots</dt><dd id="r-p">–</dd></div>
@@ -88,6 +108,7 @@
 
         <figure class="explorer" aria-labelledby="explorer-title">
           <figcaption>
+            <span class="plate-no">Fig. 1</span>
             <h3 id="explorer-title">Drag the device noise</h3>
             <p>Same circuit, same spec. See which pass mark gets the verdict right.</p>
           </figcaption>

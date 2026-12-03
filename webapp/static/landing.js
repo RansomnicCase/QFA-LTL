@@ -12,7 +12,7 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
   const buttons = [...document.querySelectorAll('.toggle button')];
   const out = { shots: document.getElementById('r-shots'), p: document.getElementById('r-p'), verdict: document.getElementById('r-verdict') };
   const TAU = 0.70, WINDOW = 100, TOTAL = 1024, PER_FRAME = 2;
-  const C = { gold: '#f2b33d', miss: '#4d5f80', line: '#ffffff', grid: 'rgba(201,211,227,.12)', text: '#c9d3e3', fail: '#ff8a72', pass: '#5fd3a8' };
+  const C = { gold: '#ffb000', hot: '#ff7a1a', tau: '#ffd84a', miss: '#3b3566', line: '#fff3dc', grid: 'rgba(255,196,120,.10)', text: '#c8c2d8', fail: '#ff8a6b', pass: '#6ee7b4' };
 
   let p = 0.82, shots = [], windowP = [], failedAt = null, seed = 7, raf = 0, pauseUntil = 0;
   const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -63,9 +63,9 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
       ctx.fillStyle = C.text; ctx.globalAlpha = 0.6; ctx.fillText(v.toFixed(1), left - 6, yOf(v)); ctx.globalAlpha = 1;
     }
     // pass mark τ
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 1.6; ctx.setLineDash([6, 6]);
-    ctx.beginPath(); ctx.moveTo(left, yOf(TAU)); ctx.lineTo(right, yOf(TAU)); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = C.gold; ctx.textAlign = 'left'; ctx.font = 'italic 15px Newsreader, Georgia, serif';
+    ctx.strokeStyle = C.tau; ctx.lineWidth = 1.6; ctx.setLineDash([6, 6]); ctx.shadowColor = C.tau; ctx.shadowBlur = 8;
+    ctx.beginPath(); ctx.moveTo(left, yOf(TAU)); ctx.lineTo(right, yOf(TAU)); ctx.stroke(); ctx.setLineDash([]); ctx.shadowBlur = 0;
+    ctx.fillStyle = C.tau; ctx.textAlign = 'left'; ctx.font = 'italic 16px Newsreader, Georgia, serif';
     ctx.fillText('τ', right - 14, yOf(TAU) - 11);
 
     // window line
@@ -75,21 +75,21 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
       const x = xOf(i), y = yOf(Math.max(0.3, v));
       started ? ctx.lineTo(x, y) : (ctx.moveTo(x, y), started = true);
     }
-    ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.shadowColor = C.hot; ctx.shadowBlur = 12; ctx.stroke(); ctx.shadowBlur = 0;
     if (failedAt !== null && failedAt - 1 >= start) {
       const i = failedAt - 1;
-      ctx.fillStyle = C.fail; ctx.beginPath(); ctx.arc(xOf(i), yOf(Math.max(0.3, windowP[i])), 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = C.fail; ctx.shadowColor = C.fail; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(xOf(i), yOf(Math.max(0.3, windowP[i])), 5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
     }
     // window bracket over the newest 100 shots
     if (shots.length) {
       const x0 = xOf(Math.max(start, shots.length - WINDOW)), x1 = xOf(shots.length - 1);
-      ctx.fillStyle = 'rgba(242,179,61,.07)'; ctx.fillRect(x0, h - tickBand - 6, x1 - x0 + pxPerShot, tickBand + 6);
+      ctx.fillStyle = 'rgba(255,176,0,.08)'; ctx.fillRect(x0, h - tickBand - 6, x1 - x0 + pxPerShot, tickBand + 6);
     }
     // ticks
     const base = h - 2;
     for (let i = start; i < shots.length; i++) {
       const hit = shots[i];
-      ctx.fillStyle = hit ? C.gold : C.miss;
+      ctx.fillStyle = hit ? (i % 3 ? C.gold : C.hot) : C.miss;
       const th = hit ? tickBand - 6 : (tickBand - 6) * 0.38;
       ctx.fillRect(xOf(i), base - th, Math.max(1.2, pxPerShot * 0.45), th);
     }
@@ -205,9 +205,9 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 
   const cursor = el('line', { class: 'cursor', y1: Y1, y2: Y0 });
   const dots = {
-    correct: el('circle', { class: 'dot', r: 5.5, fill: '#0c1f3a' }),
-    anchor: el('circle', { class: 'dot', r: 5.5, fill: '#f2b33d' }),
-    buggy: el('circle', { class: 'dot', r: 5, fill: '#c2412d' }),
+    correct: el('circle', { class: 'dot', r: 5.5, fill: '#1d1630' }),
+    anchor: el('circle', { class: 'dot', r: 6, fill: '#e2541c' }),
+    buggy: el('circle', { class: 'dot', r: 5, fill: '#b0246b' }),
   };
 
   const cell = (id, passes, shouldPass) => {
@@ -234,4 +234,86 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
   };
   slider.addEventListener('input', update);
   update();
+})();
+
+/* ---------------------------------------------------------------- cover art */
+// The hero's warped grid (a gravity well under the sphere) and prismatic burst,
+// drawn once as SVG so they stay crisp at any size and cost nothing to animate.
+(() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (name, attrs, parent) => {
+    const n = document.createElementNS(NS, name);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    parent.appendChild(n); return n;
+  };
+
+  const well = document.getElementById('well');
+  if (well) {
+    const W = 1600, H = 520, horizon = 30, cx = 0.44, camH = 1.25, focal = 640;
+    const defs = mk('defs', {}, well);
+    const grad = mk('linearGradient', { id: 'neon', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    [['0', '#ff3d1f', '.35'], ['.45', '#ff6a1a', '.85'], ['.8', '#ffb000', '1'], ['1', '#ffe27a', '1']]
+      .forEach(([o, c, a]) => mk('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, grad));
+    const glow = mk('filter', { id: 'glow', x: '-10%', y: '-10%', width: '120%', height: '120%' }, defs);
+    mk('feGaussianBlur', { stdDeviation: 3.2, result: 'b' }, glow);
+    const merge = mk('feMerge', {}, glow);
+    mk('feMergeNode', { in: 'b' }, merge); mk('feMergeNode', { in: 'SourceGraphic' }, merge);
+
+    // Plane y = 0 seen from height camH; a Gaussian well at (wx, wz) dips it.
+    const wx = 1.9, wz = 3.4;
+    const depthOf = (x, z) => -2.1 * Math.exp(-((x - wx) ** 2 + (z - wz) ** 2) / 2.2);
+    const project = (x, z) => {
+      const y = depthOf(x, z);
+      const s = focal / z;
+      return [W / 2 + x * s, horizon + (camH - y) * s * 0.62];
+    };
+    const g = mk('g', { fill: 'none', stroke: 'url(#neon)', 'stroke-width': 1.3, filter: 'url(#glow)' }, well);
+    const line = pts => mk('path', { d: pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('') }, g);
+    for (let z = 1.15; z <= 9; z *= 1.09) {
+      const pts = []; for (let x = -9; x <= 9; x += 0.08) pts.push(project(x, z)); line(pts);
+    }
+    for (let x = -9; x <= 9.01; x += 0.36) {
+      const pts = []; for (let z = 1.15; z <= 9; z += 0.06) pts.push(project(x, z)); line(pts);
+    }
+    g.setAttribute('transform', 'translate(0 -40)');
+  }
+
+  const burst = document.getElementById('burst');
+  if (burst) {
+    const colors = ['#ff3d9a', '#ff7a1a', '#ffd84a', '#fff3dc', '#7dffb0', '#3de0ff', '#8b6cff', '#ffb000'];
+    const defs = mk('defs', {}, burst);
+    const f = mk('filter', { id: 'soft', x: '-20%', y: '-20%', width: '140%', height: '140%' }, defs);
+    mk('feGaussianBlur', { stdDeviation: 2.4 }, f);
+    const halo = mk('radialGradient', { id: 'halo' }, defs);
+    [['0', '#fff3dc', '.55'], ['.2', '#ffb000', '.25'], ['.5', '#ff3d9a', '.08'], ['1', '#000', '0']]
+      .forEach(([o, c, a]) => mk('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, halo));
+    mk('circle', { r: 420, fill: 'url(#halo)' }, burst);
+    const g = mk('g', { filter: 'url(#soft)', 'stroke-linecap': 'round' }, burst);
+    let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 64; i++) {
+      const a = rnd() * Math.PI * 2, r0 = 40 + rnd() * 50, r1 = 160 + rnd() * 300;
+      mk('line', { x1: Math.cos(a) * r0, y1: Math.sin(a) * r0, x2: Math.cos(a) * r1, y2: Math.sin(a) * r1,
+        stroke: colors[i % colors.length], 'stroke-width': 1 + rnd() * 3.5, 'stroke-opacity': 0.25 + rnd() * 0.5 }, g);
+    }
+    for (let i = 0; i < 40; i++) {
+      const a = rnd() * Math.PI * 2, r = 120 + rnd() * 360;
+      mk('circle', { cx: Math.cos(a) * r, cy: Math.sin(a) * r, r: 0.8 + rnd() * 1.8, fill: '#fff3dc', 'fill-opacity': 0.4 + rnd() * 0.5 }, burst);
+    }
+  }
+})();
+
+// On narrow screens the scope covers the bottom of the hero, so lift the grid
+// into the gap between the buttons and the scope.
+(() => {
+  const well = document.getElementById('well');
+  const hero = document.querySelector('.hero');
+  const monitor = document.querySelector('.monitor');
+  if (!well || !hero || !monitor) return;
+  const place = () => {
+    if (window.innerWidth > 640) { well.style.bottom = ''; return; }
+    const lift = hero.getBoundingClientRect().bottom - monitor.getBoundingClientRect().top - 120;
+    well.style.bottom = `${Math.max(0, lift)}px`;
+  };
+  place();
+  window.addEventListener('resize', place);
 })();
