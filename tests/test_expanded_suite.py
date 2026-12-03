@@ -80,3 +80,26 @@ def test_generation_is_reproducible():
     a, ma = build_expanded_circuits()
     b, mb = build_expanded_circuits()
     assert [m["mutation"] for m in ma.values()] == [m["mutation"] for m in mb.values()]
+
+
+def test_survival_model_recovers_known_losses_and_leaves_family_out():
+    import numpy as np
+    from qfa_verify.experiments.rigorous import SurvivalModel
+    a_true, b_true = 0.007, 0.01
+    spec = {}
+    runs = []
+    for fam, g, nb in (("f1", 2, 2), ("f2", 10, 3), ("f3", 30, 3), ("f4", 5, 5), ("f5", 0, 4)):
+        name = f"{fam}_correct"
+        spec[name] = {"is_correct": True, "family": fam, "targets": ["0" * nb],
+                      "n_bits": nb, "p_ideal": 1.0}
+        m = (1 - a_true) ** g * (1 - b_true) ** nb
+        runs.append({"circuit": name, "shots": 4096, "n_2q_transpiled": g, "metric": m})
+    sm = SurvivalModel(runs, spec)
+    beta, sd = sm.fit(4096, exclude_family="f3")
+    assert 1 - np.exp(beta[0]) == pytest.approx(a_true, abs=1e-9)
+    assert 1 - np.exp(beta[1]) == pytest.approx(b_true, abs=1e-9)
+    assert sd == pytest.approx(0.0, abs=1e-9)
+    # threshold sits just below the predicted survival (shot margin only)
+    th = sm.threshold({"shots": 4096, "n_2q_transpiled": 30}, spec["f3_correct"])
+    pred = (1 - a_true) ** 30 * (1 - b_true) ** 3
+    assert pred - 0.03 < th < pred

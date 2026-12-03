@@ -259,10 +259,12 @@ class _Circ:
         return self._ops
 
 
-STRATEGIES = ["derived", "derived_diff", "adaptive_zkc", "no_zkc", "fixed",
+STRATEGIES = ["derived", "calibrated", "derived_t", "derived_diff", "adaptive_zkc", "no_zkc", "fixed",
               "hoeffding", "wilson", "golden_pi"]
 STRATEGY_LABELS = {
     "derived": "Derived anchor (ours)",
+    "calibrated": "Calibrated survival anchor (ours)",
+    "derived_t": "Derived anchor, compiled volume (ablation)",
     "derived_diff": "Differential-probe anchor (ablation)",
     "adaptive_zkc": "Heuristic anchor (CLI, legacy)",
     "no_zkc": "No-ZKC ablation",
@@ -337,10 +339,72 @@ def diff_probe_threshold(run: dict, spec_c: dict, spec_ref: dict, z: float = 1.6
     return float(max(0.0, q - z * np.sqrt(p * (1 - p) / n) - 0.5 / n))
 
 
+class SurvivalModel:
+    """Device survival model fitted on calibration runs of *other* programs.
+
+    log(metric / p_ideal) = A * n_2q(transpiled) + B * n_bits + noise,
+
+    fitted by least squares (no intercept: zero gates and zero bits survive
+    fully) on correct-program runs from held-out calibration seeds,
+    leaving out the whole family of the program being judged. The residual
+    SD turns the point prediction into a one-sided prediction bound.
+
+    Rationale: the Bell-probe loss used by the derived anchor bundles one
+    2q gate with two readouts, so treating it as a per-gate error only works
+    when V undercounts gates (V counts a Toffoli as one 2q gate). Counting
+    compiled gates with that eps is far too pessimistic (recall drops), and
+    the differential probe's per-gate error is too optimistic (it misses
+    1q-gate, idle and crosstalk noise). Fitting the two per-unit losses on
+    other circuits run on the same device absorbs everything the probe
+    misses, without ever running the circuit under test as a reference.
+    """
+
+    def __init__(self, cal_runs: List[dict], spec: dict):
+        self.rows = []
+        for r in cal_runs:
+            sp = spec[r["circuit"]]
+            if not sp.get("is_correct") or "n_2q_transpiled" not in r:
+                continue
+            if len(sp["targets"]) >= 2 ** sp["n_bits"]:  # target = every outcome: uninformative
+                continue
+            self.rows.append((r["shots"], sp["family"], r["n_2q_transpiled"], sp["n_bits"],
+                              float(np.log(max(1e-6, r["metric"] / sp["p_ideal"])))))
+        self._cache: Dict[tuple, tuple] = {}
+
+    def fit(self, shots: int, exclude_family: str):
+        key = (shots, exclude_family)
+        if key not in self._cache:
+            X = np.array([[g, b] for s_, f, g, b, _ in self.rows if s_ == shots and f != exclude_family], float)
+            y = np.array([v for s_, f, _, _, v in self.rows if s_ == shots and f != exclude_family])
+            beta = np.linalg.lstsq(X, y, rcond=None)[0]
+            sd = float(np.std(y - X @ beta, ddof=2)) if len(y) > 2 else 0.0
+            self._cache[key] = (beta, sd)
+        return self._cache[key]
+
+    def threshold(self, run: dict, spec_ref: dict, z: float = 1.96) -> float:
+        beta, sd = self.fit(run["shots"], spec_ref["family"])
+        mu = beta[0] * run["n_2q_transpiled"] + beta[1] * spec_ref["n_bits"]
+        q = spec_ref["p_ideal"] * float(np.exp(min(0.0, mu) - z * sd))
+        return float(max(0.0, q - _wilson_half(q, run["shots"], z)))
+
+
+def _wilson_half(p: float, n: int, z: float = 1.96) -> float:
+    p = min(1 - 1e-9, max(1e-3, p))
+    denom = 1 + z * z / n
+    return float((z / denom) * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)))
+
+
+def derived_compiled_threshold(run: dict, spec_ref: dict, eps: float, z: float = 1.96) -> float:
+    """Ablation: derived anchor with V counted on the transpiled circuit."""
+    q = spec_ref["p_ideal"] * (1 - max(0.001, eps)) ** (run["n_2q_transpiled"] + 0.1 * spec_ref["width"])
+    return float(max(0.01, q - _wilson_half(q, run["shots"], z)))
+
+
 def score(test: List[dict], cal_runs: List[dict], circuits: dict, spec: dict,
           shots_list: Sequence[int]) -> List[dict]:
     """Attach a verdict for every (run, strategy). Pass iff metric > threshold."""
     cal = {s: calibration_thresholds(cal_runs, spec, s) for s in shots_list}
+    survival = SurvivalModel(cal_runs, spec)
     spec_correct = {v["algo"]: v for k, v in spec.items() if v.get("is_correct", k.endswith("_correct"))}
     records = []
     for seed_block in test:
@@ -350,6 +414,8 @@ def score(test: List[dict], cal_runs: List[dict], circuits: dict, spec: dict,
             a = spec[r["circuit"]]["algo"]
             th_all = {**mt[r["shots"]], **cal[r["shots"]]}
             th_all["derived_diff"] = {a: diff_probe_threshold(r, spec[r["circuit"]], spec_correct[a])}
+            th_all["calibrated"] = {a: survival.threshold(r, spec_correct[a])}
+            th_all["derived_t"] = {a: derived_compiled_threshold(r, spec_correct[a], eps)}
             for strat in STRATEGIES:
                 th = th_all[strat][a]
                 records.append({

@@ -1,6 +1,6 @@
 # Expanded benchmark: 210 circuits (Dec 2026)
 
-Full tables: [`outputs/stats/expanded_fake_brisbane_20261203_150810/report.md`](../outputs/stats/expanded_fake_brisbane_20261203_150810/report.md). Reproduce with
+Full tables: [`outputs/stats/expanded_fake_brisbane_20261203_162050/report.md`](../outputs/stats/expanded_fake_brisbane_20261203_162050/report.md). Reproduce with
 `python run_rigorous_benchmark.py --suite expanded --seeds 12 --cal-seeds 6 --reps 2 --shots 1024 4096`
 (FakeBrisbane noise, ~45 min on 4 cores). Suite code: `src/qfa_verify/experiments/expanded_suite.py`.
 
@@ -50,8 +50,39 @@ On the 133 detectable faults, the derived anchor's recall is 0.935 [0.890, 0.972
 - **Small effect sizes are rare in this suite.** Only 3 detectable mutants have TVD < 0.2, so the recall-vs-TVD curve is thin at the low end. A targeted set of small-angle mutants would fill it.
 - `qft_correct` has a uniform output, so a target-mass test can never catch its faults. QPE replaces it as the QFT-sensitive family.
 
+
+## Update: calibrated survival anchor fixes the deep-circuit false failures
+
+The derived anchor works because two errors cancel. It uses the whole Bell-probe loss (ε ≈ 0.065, which is one 2q gate plus two readouts) as a *per-gate* error, and it counts gates on the logical circuit (a Toffoli counts as 1). Fixing only the gate count is not enough. Counting compiled 2q gates with the same ε (the **compiled-volume ablation**) removes the false failures but drops recall from 0.766 to 0.632, because the model now predicts far too much decay. The differential probe's per-gate error (~0.003) is the opposite problem: it predicts far too little decay, because it misses 1q-gate, idle and crosstalk noise.
+
+**Calibrated survival anchor** (`SurvivalModel` in `rigorous.py`). On held-out calibration seeds, the anchor fits
+
+    log(observed target mass / p_ideal) = A · (compiled 2q gates) + B · (measured bits)
+
+on correct programs from **other families only** (leave-one-family-out). It then uses `p_ideal · exp(prediction − 1.96 · residual SD)` minus the Wilson shot margin as the threshold. It never runs the circuit under test as a reference; it only needs a one-off device characterisation on unrelated circuits. On FakeBrisbane the fitted losses are ~0.7% per compiled 2q gate and ~1% per measured bit.
+
+| 4096 shots, full suite | Recall [95% CI] | False-failure [95% CI] | Circuit-level FF |
+|---|---|---|---|
+| Derived anchor | 0.766 [0.700, 0.828] | 0.052 [0.000, 0.115] | 2/37 |
+| **Calibrated survival anchor** | **0.781 [0.714, 0.842]** | **0.020 [0.000, 0.046]** | **0/37** |
+| Compiled-volume ablation | 0.632 [0.556, 0.706] | 0.000 | 0/37 |
+| Golden-reference PI | 0.791 [0.727, 0.851] | 0.035 [0.021, 0.051] | 0/37 |
+| Wilson (held-out cal.) | 0.732 [0.663, 0.798] | 0.000 | 0/37 |
+
+At 1024 shots the calibrated anchor reaches recall 0.779 [0.712, 0.840] with FF 0.008. It passes 239 of the 240 equivalent-mutant runs.
+
+Paired, circuit-level, Holm-corrected (4096 shots):
+- **vs Wilson:** right on 8 circuits where Wilson is wrong and 0 the other way, p_holm = 0.047.
+- **vs Hoeffding:** 9 vs 0, p_holm = 0.027.
+- **vs fixed 0.15:** 76 vs 0, p_holm = 2e-22.
+- **vs golden-reference PI:** 0 vs 1, not significant. Recall is −0.010 [−0.025, −0.000] and FF is −0.015 [−0.041, 0.017].
+
+**This is the paper's cleanest claim.** The anchor is statistically significantly better than held-out statistical baselines, and it matches a golden-reference oracle without running the reference circuit on the device.
+
+Remaining weakness: `qaoa_correct` still false-fails 38% of its runs at 4096 shots, and GHZ-6/7 fail 17–21%. These are the programs with the most compiled 2q gates outside their family's range. A per-gate-type model (RZZ vs CX) or a heteroscedastic residual would be the next step.
+
 ## Suggested next steps
 
-1. Use the transpiled 2-qubit count for V in the derived anchor, and rerun. This is cheap because records can be rescored without new simulation if V is the only change.
+1. Done: see the calibrated survival anchor above.
 2. Add a second backend (`--backend fake_sherbrooke`).
 3. Run a hardware subset with `run_ibm_hardware.py`.
