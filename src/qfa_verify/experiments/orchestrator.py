@@ -106,7 +106,8 @@ class SafetyOrchestrator:
             self._learn_targets(results)
             
             # Compute thresholds using the strategy
-            thresholds = self._diagnose_and_get_thresholds(results, strategy, suite_obj, holdout_fraction)
+            thresholds = self._diagnose_and_get_thresholds(results, strategy, suite_obj, holdout_fraction,
+                                                            n_shots=shots)
             eval_results = self._evaluate_with_thresholds(results, thresholds, gray_margin=gray_margin)
             
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -144,7 +145,8 @@ class SafetyOrchestrator:
         return counts.get(target, 0) / total if target else max(counts.values())/total
 
     def _diagnose_and_get_thresholds(self, results: List[IBMJobResult], strategy: ThresholdStrategy,
-                                     suite_obj: Optional[BenchmarkSuite] = None, holdout_fraction: float = 0.0) -> Dict:
+                                     suite_obj: Optional[BenchmarkSuite] = None, holdout_fraction: float = 0.0,
+                                     n_shots: int = 1024) -> Dict:
         """Compute thresholds using the given strategy.
 
         If holdout_fraction > 0, correct circuits are split into calibration and test sets.
@@ -197,9 +199,15 @@ class SafetyOrchestrator:
                 noise_estimate = float(max(0.001, 1.0 - np.mean(cal_vals)))
 
             try:
-                thresholds[algo] = strategy.compute_threshold(
-                    algo, cal_vals, circuit, noise_estimate, p_ideal=p_ideal
-                )
+                if isinstance(strategy, DerivedAnchor):
+                    # The Wilson margin must use the real shot budget.
+                    thresholds[algo] = strategy.compute_threshold(
+                        algo, cal_vals, circuit, noise_estimate, p_ideal=p_ideal, n_shots=n_shots
+                    )
+                else:
+                    thresholds[algo] = strategy.compute_threshold(
+                        algo, cal_vals, circuit, noise_estimate, p_ideal=p_ideal
+                    )
             except TypeError:
                 # Strategies that don't accept p_ideal
                 thresholds[algo] = strategy.compute_threshold(algo, cal_vals, circuit, noise_estimate)

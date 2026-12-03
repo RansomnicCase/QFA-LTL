@@ -109,19 +109,30 @@ def mcnemar_test(results_a: list, results_b: list) -> dict:
     Compares two strategies on the same circuits (matched by circuit name).
     Tests whether the proportion of discordant pairs differs from 0.5.
     """
-    # Build lookup by circuit name
-    lookup_a = {r['circuit']: r for r in results_a}
-    lookup_b = {r['circuit']: r for r in results_b}
-    
+    # Pair runs by (circuit, occurrence index). The earlier version keyed a
+    # dict by circuit name, which silently kept only the LAST run of each
+    # circuit and discarded every other seed/rep.
+    # NOTE: strategies here are simulated separately, so pairs are not the
+    # same physical run; use run_rigorous_benchmark.py for properly paired,
+    # circuit-level tests.
+    from collections import defaultdict as _dd
+    lookup_a, lookup_b = _dd(list), _dd(list)
+    for r in results_a:
+        lookup_a[r['circuit']].append(r)
+    for r in results_b:
+        lookup_b[r['circuit']].append(r)
+    pairs = []
+    for name, ra in lookup_a.items():
+        for x, y in zip(ra, lookup_b.get(name, [])):
+            pairs.append((x, y))
+
     # Count discordant pairs
     b_wins = 0  # A fails, B passes
     a_wins = 0  # A passes, B fails
-    
-    for name in lookup_a:
-        if name not in lookup_b:
-            continue
-        a_passed = lookup_a[name]['passed']
-        b_passed = lookup_b[name]['passed']
+
+    for ra, rb in pairs:
+        a_passed = ra['passed']
+        b_passed = rb['passed']
         if a_passed and not b_passed:
             a_wins += 1
         elif not a_passed and b_passed:

@@ -55,14 +55,25 @@ class SimulatorRunner(IBMRunner):
         from qiskit_aer import AerSimulator
         target_backend = self.backends.get(backend_name, self.backends['fake_brisbane'])
         sim = AerSimulator.from_backend(target_backend)
-        if self.seed is not None:
-            sim.set_options(seed_simulator=self.seed)
-        
+
+        # Seed transpiler and simulator per (circuit, rep) so that runs are
+        # reproducible from `self.seed` and repetitions are independent draws
+        # (a single shared seed_simulator correlates the reps' shot noise, and
+        # an unseeded transpiler makes layouts vary from run to run).
+        import numpy as np
+
+        def _sub_seed(*parts):
+            return int(np.random.SeedSequence([int(p) for p in parts]).generate_state(1)[0])
+
         results = []
-        for name, qc in circuits.items():
+        for ci, (name, qc) in enumerate(circuits.items()):
             for i in range(reps):
-                t_qc = transpile(qc, sim)
-                job = sim.run(t_qc, shots=shots)
+                if self.seed is None:
+                    t_qc = transpile(qc, sim)
+                    job = sim.run(t_qc, shots=shots)
+                else:
+                    t_qc = transpile(qc, sim, seed_transpiler=_sub_seed(self.seed, ci, i, 0))
+                    job = sim.run(t_qc, shots=shots, seed_simulator=_sub_seed(self.seed, ci, i, 1))
                 counts = job.result().get_counts()
                 results.append(IBMJobResult(
                     circuit_name=name, backend_name=backend_name, job_id=f"sim_{name}_{i}",
