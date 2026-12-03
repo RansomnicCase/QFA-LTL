@@ -72,8 +72,8 @@ def test_ideal_oracle_matches_known_outputs():
     assert spec["grover_correct"]["p_ideal"] == pytest.approx(1.0)
     assert spec["dj_correct"]["targets"] == ["11"]          # balanced oracle
     assert spec["ghz_correct"]["targets"] == ["000000", "111111"]
-    # BV measures 4 of 5 qubits; unmeasured clbit stays 0
-    assert spec["bv_correct"]["targets"] == ["00101"]
+    # BV measures the 4 data qubits into 4 classical bits (ancilla unmeasured)
+    assert spec["bv_correct"]["targets"] == ["0101"]
     assert spec["bv_correct"]["p_ideal"] == pytest.approx(1.0)
     undetectable = sorted(k for k, v in spec.items() if not v["detectable"])
     assert undetectable == ["ghz_decoherence", "ghz_wrong_entanglement",

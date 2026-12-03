@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+import pytest
 from qiskit import QuantumCircuit
 import numpy as np
 
@@ -40,6 +41,22 @@ def create_grover_circuit() -> QuantumCircuit:
     
     qc.measure([0, 1], [0, 1])
     return qc
+
+@pytest.fixture(scope="module")
+def qfa():
+    return compile_circuit(create_grover_circuit())
+
+
+@pytest.fixture(scope="module")
+def ideal_prob(qfa):
+    return qfa.get_probability('11')
+
+
+@pytest.fixture(scope="module")
+def threshold_data(ideal_prob):
+    return NoiseAwareThresholdCalculator(confidence=0.95).calculate(
+        ideal_prob, 0.08, num_shots=1024)
+
 
 def test_circuit_to_qfa():
     """Test Step 1: Circuit compilation"""
@@ -147,11 +164,13 @@ def test_oracle_generation(threshold_data, ideal_prob):
     correct_counts = {'00': 20, '01': 3, '10': 3, '11': 998}
     result = grover_2q_oracle(correct_counts, 1024)
     print(f"Correct circuit: {'PASS' if result else 'FAIL'}")
+    assert result, "oracle must pass the correct circuit"
     
     # Buggy circuit result (missing diffusion)
     buggy_counts = {'00': 512, '01': 0, '10': 0, '11': 512}  # Only 50%
     result = grover_2q_oracle(buggy_counts, 1024)
     print(f"Buggy circuit: {'PASS' if result else 'FAIL'}")
+    assert not result, "oracle must fail the buggy circuit"
     
     return oracle_code
 
