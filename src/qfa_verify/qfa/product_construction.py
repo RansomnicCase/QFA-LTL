@@ -112,7 +112,8 @@ class ProductAutomaton:
         if comp == '>=':  return total >= self.threshold
         if comp == '<':   return total < self.threshold
         if comp == '<=':  return total <= self.threshold
-        return total > self.threshold
+        if comp == '==':  return abs(total - self.threshold) <= 1e-9  # exact ideal probabilities
+        raise ValueError(f"unsupported comparison '{comp}'")
 
     def _check_satisfaction(self, basis: str, prob: float) -> bool:
         """Back-compat single-basis predicate check."""

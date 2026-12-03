@@ -270,6 +270,33 @@ class CircuitQFA:
         """Return set of all reachable basis states (automaton states)"""
         return set(self.superposition.keys())
 
+# Gates CircuitQFA.apply_gate implements natively.
+SUPPORTED_GATES = ('h', 'x', 'cx', 'rz', 'ry', 'cz', 'z', 'cp', 'rzz', 'swap', 'rx')
+# Operations that leave the ideal pre-measurement state unchanged.
+_SKIP_OPS = ('measure', 'barrier', 'delay', 'id')
+
+
+def _to_supported_basis(qc: QuantumCircuit) -> QuantumCircuit:
+    """Rewrite any other gate (s, t, u, sx, ccx, ecr, p, ...) into SUPPORTED_GATES.
+
+    Without this, common gates raised NotImplementedError and callers fell
+    back to a default p_ideal. Global phase is dropped, which does not change
+    any outcome probability. Mid-circuit reset / classical control are
+    rejected because a single pure state cannot describe them.
+    """
+    names = {instr.operation.name for instr in qc.data}
+    if 'reset' in names or any(getattr(i.operation, 'condition', None) is not None
+                               or (i.clbits and i.operation.name != 'measure')
+                               for i in qc.data):
+        raise NotImplementedError(
+            "reset / classically controlled operations are not supported by the exact compiler")
+    if names <= set(SUPPORTED_GATES) | set(_SKIP_OPS):
+        return qc
+    from qiskit import transpile
+    return transpile(qc, basis_gates=list(SUPPORTED_GATES) + ['measure', 'delay'],
+                     optimization_level=0)
+
+
 def compile_circuit(qc: QuantumCircuit, max_qubits: int = 16) -> CircuitQFA:
     """
     Compile Qiskit circuit to CircuitQFA.
@@ -283,14 +310,15 @@ def compile_circuit(qc: QuantumCircuit, max_qubits: int = 16) -> CircuitQFA:
     """
     if qc.num_qubits > max_qubits:
         raise ValueError(f"Circuit has {qc.num_qubits} qubits, max is {max_qubits}")
-    
+
+    qc = _to_supported_basis(qc)
     qfa = CircuitQFA(qc.num_qubits)
     
     for instr in qc.data:
         gate = instr.operation.name
         
-        # Skip measurement and barrier gates (not unitary)
-        if gate in ['measure', 'barrier']:
+        # Skip measurement, barriers and identities (no effect on the ideal state)
+        if gate in _SKIP_OPS:
             continue
             
         qubits = [qc.find_bit(q).index for q in instr.qubits]

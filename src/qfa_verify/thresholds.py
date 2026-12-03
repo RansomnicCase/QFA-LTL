@@ -197,10 +197,81 @@ class DerivedAnchor(ThresholdStrategy):
         return max(self.min_floor, threshold)
 
 
+class DerivedAnchorRobust(DerivedAnchor):
+    """Derived anchor with an explicit false-FAIL guarantee.
+
+    DerivedAnchor treats the probe loss eps as exact, but eps is itself a
+    binomial estimate (4096 probe shots). Raised to the power V, its sampling
+    error moves the expected success rate by about V * SE(eps) * p_ideal,
+    which for V ~ 15 is as large as the shot margin itself. This strategy
+    accounts for both sources of randomness and splits the error budget:
+
+      1. eps_U  = one-sided (1 - alpha/2) Wilson upper bound on eps from the
+                  probe's n_probe shots.
+      2. q_L    = p_ideal * (1 - eps_U)^V, a lower bound on the success rate
+                  of a correct circuit under the anchor's noise model.
+      3. k      = smallest count with P[Binom(n, q_L) < k] <= alpha/2
+                  (exact binomial quantile, no normal approximation).
+      4. threshold = (k - 0.5) / n, so "pass iff metric > threshold" and
+                  "pass iff metric >= threshold" give the same verdict.
+
+    Guarantee (union bound): if the circuit is correct and its true success
+    rate is at least p_ideal * (1 - eps)^V, then P(false FAIL) <= alpha.
+    The guarantee is conditional on that noise model; it says nothing about
+    how good the model is (see the ε-per-gate caveat in the paper).
+    """
+
+    name = "derived_robust"
+
+    def __init__(self, alpha: float = 0.05, probe_shots: int = 4096, min_floor: float = 0.0):
+        from scipy.stats import norm
+        super().__init__(z=float(norm.ppf(1 - alpha / 2)), min_floor=min_floor)
+        self.alpha = alpha
+        self.probe_shots = probe_shots
+
+    @staticmethod
+    def _wilson_upper(p_hat: float, n: int, z: float) -> float:
+        denom = 1 + z**2 / n
+        center = (p_hat + z**2 / (2 * n)) / denom
+        half = (z / denom) * np.sqrt(p_hat * (1 - p_hat) / n + z**2 / (4 * n**2))
+        return float(min(1.0, center + half))
+
+    def explain(self, circuit, noise_estimate: float, p_ideal: float, n_shots: int = 1024) -> Dict:
+        from scipy.stats import binom
+        n_2q = count_2q_gates(circuit)
+        volume = n_2q + 0.1 * circuit.num_qubits
+        eps_hat = float(min(1.0, max(0.0, noise_estimate)))
+        eps_u = self._wilson_upper(eps_hat, self.probe_shots, self.z)
+        q_point = p_ideal * (1.0 - eps_hat) ** volume
+        q_low = p_ideal * (1.0 - eps_u) ** volume
+        n = max(1, int(n_shots))
+        a_run = self.alpha / 2
+        # Smallest k with P[X <= k-1] <= a_run, i.e. reject (FAIL) iff X < k.
+        k = int(binom.ppf(a_run, n, q_low))
+        if binom.cdf(k, n, q_low) <= a_run:  # ppf returns the first k with cdf >= a
+            k += 1
+        threshold = (k - 0.5) / n  # k = 0 -> never FAIL
+        if self.min_floor > 0:
+            threshold = max(self.min_floor, threshold)
+        return {
+            "effective_volume": float(volume), "eps_hat": eps_hat, "eps_upper": eps_u,
+            "expected_point": float(q_point), "expected_lower": float(q_low),
+            "n_shots": n, "alpha": self.alpha, "alpha_probe": self.alpha / 2,
+            "alpha_run": a_run, "fail_below_count": k, "threshold": float(threshold),
+        }
+
+    def compute_threshold(self, algo, metric_values, circuit=None, noise_estimate=None,
+                          p_ideal: Optional[float] = None, n_shots: int = 1024):
+        if circuit is None or noise_estimate is None or p_ideal is None:
+            return 0.15
+        return self.explain(circuit, noise_estimate, p_ideal, n_shots)["threshold"]
+
+
 # Registry
 STRATEGIES = {
     "adaptive_zkc": AdaptiveZKC,
     "derived": DerivedAnchor,
+    "derived_robust": DerivedAnchorRobust,
     "fixed": FixedThreshold,
     "hoeffding": HoeffdingBound,
     "wilson": WilsonBound,

@@ -7,7 +7,7 @@ import numpy as np
 
 # Internal Imports
 from ..ibm.runner import IBMRunner, SimulatorRunner, IBMJobResult
-from ..experiments.benchmarks import BenchmarkSuite
+from ..experiments.benchmarks import BenchmarkSuite, mutant_class
 from ..thresholds import ThresholdStrategy, AdaptiveZKC, DerivedAnchor, get_strategy
 
 
@@ -324,9 +324,12 @@ class SafetyOrchestrator:
                     if match:
                         total += abs(a) ** 2
             return float(min(1.0, total))
-        except Exception:
-            # Fall back to a conservative default if compilation fails
-            return 0.5
+        except Exception as e:
+            # Never fall back to a made-up p_ideal: a silent 0.5 makes the
+            # derived anchor wrong for every circuit the compiler can't
+            # handle, with no trace in the results.
+            raise RuntimeError(
+                f"cannot compute p_ideal for '{algo}': {type(e).__name__}: {e}") from e
 
     def _evaluate_with_thresholds(self, results: List[IBMJobResult], thresholds: Dict,
                                   gray_margin: float = 0.0) -> List[Dict]:
@@ -350,6 +353,7 @@ class SafetyOrchestrator:
                 'circuit': res.circuit_name, 'passed': passed, 'is_buggy': bool(is_buggy),
                 'metric_value': float(val), 'threshold': float(threshold),
                 'verdict': verdict,
+                'mutant_class': mutant_class(res.circuit_name),
                 'true_positive': bool(passed and not is_buggy)
             })
         return evaluated
@@ -378,7 +382,27 @@ class SafetyOrchestrator:
         print(f"\n📊 FINAL REPORT: Total Tests: {len(all_results)}")
         print(f"   Correct circuits: {tn} passed, {fp} failed  (false-failure rate {fp/(fp+tn):.1%})")
         print(f"   Buggy circuits:   {tp} caught, {fn} missed  (detection recall {tp/(tp+fn):.1%})")
-        print(f"   Alarm precision (FAIL verdicts that are truly buggy): {tp/(tp+fp):.1%}")
+        print(f"   Alarm precision (FAIL verdicts that are truly buggy): {tp/(tp+fp):.1%}" if tp + fp else
+              "   Alarm precision: n/a (no FAIL verdicts)")
+        # Recall restricted to logic bugs that change the ideal output
+        # distribution: the only ones a counts-based check can catch.
+        # Equivalent, count-invisible and noise-only mutants are reported apart.
+        by_class = defaultdict(lambda: [0, 0])  # class -> [caught, total]
+        for r in all_results:
+            if not r['is_buggy']:
+                continue
+            c = r.get('mutant_class') or mutant_class(r['circuit'])
+            by_class[c][1] += 1
+            if not r['passed']:
+                by_class[c][0] += 1
+        if by_class:
+            caught, total = by_class.get('logic', [0, 0])
+            if total:
+                print(f"   Recall on count-observable logic bugs: {caught}/{total} ({caught/total:.1%})")
+            for c in ('invisible', 'equivalent', 'noise'):
+                if c in by_class:
+                    k, n = by_class[c]
+                    print(f"   {c:>10s} mutants flagged: {k}/{n}")
         print(f"\n   Per-algorithm breakdown:")
         for base in sorted(by_algo):
             b = by_algo[base]
