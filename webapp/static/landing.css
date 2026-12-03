@@ -372,3 +372,8 @@ h3 { font: 620 1.08rem/1.25 var(--ui); letter-spacing: -.005em; }
 .hero h1 .l:nth-child(1) { background-position: 0 0; }
 .hero h1 .l:nth-child(2) { background-position: 0 50%; }
 .hero h1 .l:nth-child(3) { background-position: 0 100%; }
+
+/* Smooth in-page navigation */
+html { scroll-behavior: smooth; }
+section[id], #limits { scroll-margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
