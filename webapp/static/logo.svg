@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 34" fill="none" stroke-linecap="round">
+  <!-- TempoQ mark: a Bloch sphere whose Q-tail runs out as a time axis of shots. -->
+  <g stroke="#0c1f3a">
+    <circle cx="15" cy="15" r="11.5" stroke-width="3"/>
+    <ellipse cx="15" cy="15" rx="11.5" ry="4" transform="rotate(-18 15 15)" stroke-width="1.3" stroke-opacity=".45"/>
+    <path d="M15 15 19.8 9.4" stroke-width="1.6"/>
+    <path d="M21 25.5c2.2 2.6 4.6 3.5 8 3.5h18" stroke-width="3"/>
+    <path d="M34.5 29v-4M40.5 29v-4" stroke-width="2.2"/>
+  </g>
+  <circle cx="20.6" cy="8.6" r="3.4" fill="#f2b33d"/>
+  <path d="M47 29V20" stroke="#f2b33d" stroke-width="3"/>
+</svg>
