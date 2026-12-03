@@ -129,6 +129,19 @@ What the console does:
 
 The older standalone HTML exports (`QFA-LTL Verifier*.html`) and the simple `/api/run` toy demo have been removed — use the webapp server above.
 
+**One-command setup with Docker:**
+
+```bash
+docker compose up        # then open http://localhost:8001
+```
+
+**Product API (`/api/v1`)** — see [`docs/API_V1.md`](docs/API_V1.md):
+- **Verdict explanations**: every run says in plain language why it passed or failed, how close it was (in standard errors), what would flip it, and which caveats apply (e.g. a spec that even a noiseless run cannot meet).
+- **Run history and export**: runs are saved with an ID; list, reopen, delete, and download them as Markdown, JSON or CSV.
+- **Demo scenarios**: five seeded one-click stories (clean pass, injected errors caught, real bug caught, impossible spec flagged, upper-bound property).
+- **Bring your own circuit**: paste OpenQASM 2.0 (up to 12 qubits) and preview its ideal output before running.
+- Drop-in for the current console: open `http://127.0.0.1:8001/?api=/api/v1/runs` to save every console run to history.
+
 ---
 
 ## Installation and Setup
