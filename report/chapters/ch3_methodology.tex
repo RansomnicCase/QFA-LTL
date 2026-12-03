@@ -1,0 +1,180 @@
+%==============================================================
+% CHAPTER 3: METHODOLOGY ADOPTED
+%==============================================================
+\clearpage\addtoc{4pt}{\B{3 - METHODOLOGY ADOPTED}}
+\pghead{METHODOLOGY ADOPTED}
+\vspace{-14pt}
+\sect{3.1 Investigative Techniques}
+
+\textbf{Investigative Technique Involved: EXPERIMENTAL.}
+
+TempoQ is an experimental investigation. Its central claim, that a threshold derived from a live calibration probe separates correct quantum programs from faulty ones better than static or data-driven thresholds, is a hypothesis about cause and effect, and it can only be settled by an organised experiment with a control group, controlled independent variables and measured dependent variables. The project meets each of these requirements. The \emph{control group} is the set of 37 known-correct programs, which should always pass; the \emph{treatment group} is the 163 faulty variants created by deliberate, recorded mutations, which should fail; and 10 equivalent mutants act as a second control that must pass although their gate lists differ. The \emph{independent variables} are the threshold strategy (ten strategies, of which two are ours, five are baselines and three are ablations), the shot budget (1024 and 4096), the backend (two noise models and two real processors), the probe mode (device or layout) and the random seed. The \emph{dependent variables} are bug-detection recall, false-failure rate, alarm precision and F1. Because the ground truth of every circuit is computed exactly from its statevector before any noisy run, every verdict can be scored as right or wrong without human judgement. The project is not merely descriptive, because it does not stop at proposing a framework, and it is not merely comparative, because the comparisons are embedded in a controlled design with hypotheses and significance tests; the experimental technique is therefore the one that fits.
+
+\textbf{Hypotheses.} Before the final experiments we fixed four hypotheses. \emph{H1}: the derived and calibrated anchors keep the false-failure rate of correct programs at or below 5\% while catching most detectable faults. \emph{H2}: the calibration probe is essential, that is, removing it raises the false-failure rate sharply. \emph{H3}: the calibrated survival anchor is better than statistical thresholds calibrated on held-out runs (Wilson and Hoeffding) and not worse than a golden-reference oracle. \emph{H4}: measuring the probe on the circuit's own qubits (layout-aware probe) improves hardware recall. H1--H3 were supported; H4 was rejected (Section 5.5).
+
+\textbf{Ground truth before measurement.} Every circuit in the benchmark is labelled before any noisy run. The exact statevector of the correct program and of each variant is computed, and the total-variation distance between their ideal output distributions decides the label: \emph{detectable} if TVD $>10^{-9}$, \emph{invisible} if TVD $=0$ but the unitary differs, and \emph{equivalent} if the unitaries are equal up to a global phase. An automated test checks every label. This step prevents the most common error in quantum-testing evaluations, counting physically identical circuits as bugs that the oracle ``missed''.
+
+\textbf{Controlled execution.} Each experiment executes every circuit once per seed and repetition, and \emph{all} strategies are scored on the same counts, so differences between strategies are paired and cannot come from different random draws. The transpiler, the simulator and Python's generators are seeded per (seed, circuit, repetition), so any run can be reproduced exactly. Data-driven baselines that need reference runs (Wilson, Hoeffding, golden reference) and the calibrated survival anchor are fitted on six separate calibration seeds, never on the twelve test seeds, which keeps training and test data apart.
+
+\textbf{Statistical analysis.} Runs of the same circuit are not independent, so the unit of analysis is the circuit. Pooled metrics carry 95\% confidence intervals from a stratified cluster bootstrap over circuits with 5000 resamples. Circuit-level metrics use the majority verdict of each circuit and exact Clopper--Pearson intervals \rc{clopper1934}. Strategies are compared with exact McNemar tests on circuit-level correctness \rc{mcnemar1947} and paired bootstrap differences, and the $p$-values of each family of comparisons are adjusted with Holm's method \rc{holm1979}. A result is called significant only if the Holm-adjusted $p$ is below 0.05.
+
+\textbf{Confirmation on hardware.} Simulator results are confirmed on real devices. The hardware experiments re-run the original 24-circuit suite on \texttt{ibm\_marrakesh} and \texttt{ibm\_fez} with the same scoring, which also tests whether conclusions transfer from the noise model to a live processor. The layout-aware probe was tested as a pre-registered hypothesis (H4) on the same counts with both probe modes, so the comparison is paired.
+
+\textbf{Negative analysis.} When a fault is missed, we first ask whether it is detectable at all; when a correct program fails, we ask whether the noise model or the probe is responsible. This analysis produced the project's three main methodological corrections: re-labelling four of the original 18 faults as invisible or equivalent, replacing the logical gate count with the compiled one, and replacing the single Bell loss with a fitted survival model.
+
+\sect{3.2 Proposed Solution}
+
+The proposed solution has two parts: a formal semantics that says what a verdict means (this section), and an implementation that computes it (Chapters 4 and 5). The semantics follows Bhatia and Kumar \rc{bhatia2020}: we adopt their finite-trace view of LTL and their notion of bounded-error acceptance with an isolated cut-point, and extend it to words produced by a noisy quantum device.
+
+\subsect{3.2.1 Specification Fragment and Window Words}
+
+\begin{definition}[Fragment]
+Let $T\subseteq\{0,1\}^n$ be a set of target outcomes over the $n$ measured bits, $t\in[0,1]$ and ${\bowtie}\in\{>,\ge,<,\le\}$. The atomic proposition is $\pi = \big(\sum_{b\in T}\mathrm{prob}(b) \bowtie t\big)$ and the fragment is
+\[ \varphi ::= \mathbf{F}\,\pi \mid \mathbf{G}\,\pi \mid \mathbf{F}_{\le k}\,\pi \mid \mathbf{G}_{\le k}\,\pi . \]
+\end{definition}
+
+A run of circuit $C$ with $N$ shots is cut into $K$ non-overlapping windows of $w=N/K$ shots. Window $j$ has empirical target frequency $\hat q_j$ and emits the letter $a_j=\mathsf{sat}$ if $\hat q_j\bowtie\tau$ and $a_j=\mathsf{unsat}$ otherwise, where $\tau$ is the \emph{letter cut-point} defined below. The run therefore yields a finite word $a_1\cdots a_K$ over $\Sigma=\{\mathsf{sat},\mathsf{unsat}\}$, which is interpreted under the finite-trace semantics LTL$_f$ \rc{degiacomo2013}. A letter is emitted only for a complete window. (An earlier version emitted letters for prefixes of the first window; a single early shot then has frequency 0 or 1, which makes $\mathbf{F}$ accept and $\mathbf{G}$ reject on one shot. The fix is covered by a regression test.)
+
+\begin{proposition}[The fragment is star-free]
+\label{prop:starfree}
+For every $\varphi$ in the fragment, $L(\varphi)\subseteq\Sigma^{+}$ is star-free. With $s=\mathsf{sat}$ and $u=\mathsf{unsat}$,
+\[ L(\mathbf{F}\pi)=\Sigma^{*}s\Sigma^{*},\quad L(\mathbf{G}\pi)=\overline{\Sigma^{*}u\Sigma^{*}},\quad L(\mathbf{F}_{\le k}\pi)=\textstyle\bigcup_{i\le k}u^{i}s\Sigma^{*},\quad L(\mathbf{G}_{\le k}\pi)=\overline{\textstyle\bigcup_{i\le k}\Sigma^{i}u\Sigma^{*}}, \]
+where $\Sigma^{*}=\overline{\emptyset}$ and $u^{i}$, $\Sigma^{i}$ are finite concatenations. Hence each $L(\varphi)$ is recognised by a counter-free minimal DFA, which is exactly the monitor TempoQ constructs.
+\end{proposition}
+\begin{proof}
+Each expression uses only letters, union, concatenation and complement; $\Sigma^*$ itself is the complement of the empty set. By the theorems of Sch\"utzenberger, McNaughton--Papert and Kamp, restated as Theorems 1--2 in \rc{bhatia2020}, star-freeness is equivalent to LTL-definability and to having a counter-free minimal DFA \rc{mcnaughton1971}.
+\end{proof}
+
+\para{Scope of the fragment.} By Theorem 3 of \rc{bhatia2020}, counting properties such as ``$\pi$ holds in every even window'' are recognised by a measure-once QFA with bounded error but are not LTL-definable. They lie outside the fragment by design, not by omission.
+
+\para{Why the monitor is classical.} Measure-once QFA recognise only group languages with bounded error \rc{brodsky2002}, \rc{bhatia2020}, and $\Sigma^{*}s\Sigma^{*}$ is not a group language (its syntactic monoid has the idempotent $s$ that absorbs everything, so it is not a group). Hence even $\mathbf{F}\pi$ cannot be monitored by an MO-1QFA. Theorem 6 of \rc{bhatia2020} gives a Latvian QFA for $\mathbf{F}a$, but with acceptance probability only $1/2$ on members. TempoQ therefore places the quantum system on the \emph{producing} side, as a stochastic source of window words, and keeps the monitor a counter-free DFA. The quantity of interest becomes the acceptance probability $P_C(\varphi)=\Pr[a_1\cdots a_K\in L(\varphi)]$, and a verdict is acceptance with a cut-point, exactly as in bounded-error QFA acceptance.
+
+\subsect{3.2.2 Noise Model and Noise-Adapted Cut-Point}
+
+Let $p=\sum_{b\in T}|\langle b|U_C|0\rangle|^2$ be the ideal target mass, computed exactly by the compiler. We model the device as a global depolarising channel with survival fraction $f\in(0,1]$, so that the observed target mass is
+\begin{equation}
+q = f\,p + (1-f)\,u, \qquad u = |T|/2^{n}.
+\label{eq:depol}
+\end{equation}
+
+\begin{lemma}[Predicate preservation]
+\label{lem:preserve}
+For $f>0$ and $q_t = f\,t + (1-f)\,u$, we have $p\bowtie t \iff q\bowtie q_t$.
+\end{lemma}
+\begin{proof}
+The map $p\mapsto fp+(1-f)u$ is affine and strictly increasing when $f>0$, so it preserves every comparison.
+\end{proof}
+
+The letter cut-point adds a one-sided sampling margin on the side that protects correct runs:
+\begin{equation}
+\tau = q_t \mp \Big(z\sqrt{q_t(1-q_t)/w} + \tfrac{1}{2w}\Big),
+\label{eq:cutpoint}
+\end{equation}
+with $-$ for $>,\ge$ and $+$ for $<,\le$. The cut-point uses only the specification, the transpiled circuit and the calibration probe; no outcome of the circuit under test enters $\tau$.
+
+\begin{theorem}[False-failure bound]
+\label{thm:ff}
+Assume model \eqref{eq:depol} with known $f$, independent shots, and that $C$ satisfies $\pi$ ideally ($p\bowtie t$). Let $z=z_{1-\alpha/K}$ for the $\mathbf{G}$ family and $z=z_{1-\alpha}$ for the $\mathbf{F}$ family. Then, under the normal approximation to the binomial, $\Pr[\mathrm{verdict}=\mathrm{FAIL}]\le\alpha$.
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{lem:preserve}, $q\bowtie q_t$, so each window emits $\mathsf{unsat}$ with probability at most $\alpha'$, the one-sided normal tail at $z$ (the $1/2w$ term is the continuity correction). A $\mathbf{G}$ formula fails only if some window emits $\mathsf{unsat}$; by the union bound this has probability at most $K\alpha'=\alpha$. An $\mathbf{F}$ formula fails only if every window emits $\mathsf{unsat}$; since windows are independent this has probability at most $\alpha'^{K}\le\alpha$. The bounded forms are dominated by the unbounded case with $K$ replaced by $\min(k{+}1,K)$.
+\end{proof}
+
+Replacing the normal tail by an exact binomial quantile makes the bound exact at a small cost in power; the \emph{robust} strategy in the implementation does this and also replaces $\varepsilon$ by its Wilson upper confidence limit, splitting $\alpha$ between the probe and the run.
+
+\begin{proposition}[Detection power]
+\label{prop:power}
+If instead $C$ violates $\pi$ by a gap $\Delta$ (for $>$: $p\le t-\Delta$) and $m$ is the margin in \eqref{eq:cutpoint}, Hoeffding's inequality \rc{hoeffding1963} gives, whenever $f\Delta>m$,
+$\Pr[\mathrm{PASS}]\le K\exp\!\big(-2w(f\Delta-m)^2\big)$ for the $\mathbf{F}$ family and $\Pr[\mathrm{PASS}]\le\exp\!\big(-2w(f\Delta-m)^2\big)$ for the $\mathbf{G}$ family.
+\end{proposition}
+\begin{proof}
+For the $\mathbf{G}$ family it suffices that one window falls below $\tau$; the faulty window mean is at most $q_t-f\Delta$, so a window stays above $\tau=q_t-m$ only if its frequency exceeds its mean by $f\Delta-m$, which by Hoeffding has probability at most $\exp(-2w(f\Delta-m)^2)$. For the $\mathbf{F}$ family a single window above $\tau$ suffices to PASS; the union bound over $K$ windows gives the factor $K$.
+\end{proof}
+
+Together, Theorem~\ref{thm:ff} and Proposition~\ref{prop:power} make the verdict a bounded-error decision with an isolated cut-point in the sense of \rc{bhatia2020}. Noise shrinks the isolation gap from $\Delta$ to $f\Delta$, and the shot budget needed to restore it grows as $\ln(K/\beta)/\big(2(f\Delta-m)^2\big)$ for a target miss probability $\beta$.
+
+\subsect{3.2.3 Anchors: Estimating the Survival Fraction}
+
+The guarantee holds to the extent that $f$ is right. TempoQ provides three ways to estimate it, each a refinement found by the experimental method of Section 3.1.
+
+\para{Derived anchor.} A 4096-shot Bell probe ($H$ then CX on a coupled pair) gives the loss $\varepsilon = 1-\Pr[00 \text{ or } 11]$. The circuit's effective volume is $V = N_{2q} + 0.1\,n$, counting two-qubit gates of the logical circuit, and the anchor is
+\begin{equation}
+\tau_{\mathrm{derived}} = \max\!\Big(\tau_{\min},\; p\,(1-\varepsilon)^V - h_{\mathrm{W}}\big(p(1-\varepsilon)^V, N\big)\Big),
+\label{eq:derived}
+\end{equation}
+where $h_{\mathrm{W}}(q,N)$ is the half-width of the 95\% Wilson score interval \rc{wilson1927}. This replaced the original heuristic $\tau=\max(0.10, 0.98(1-\varepsilon)^V)$, which implicitly assumed $p=1$ and so failed every circuit whose ideal target mass is below one.
+
+\para{Differential probe.} A single Bell probe's loss bundles one two-qubit gate with two readouts, and on IBM devices readout dominates. Running the probe with one and with three CNOTs (separated by barriers) on the same pair gives $L_1\approx e_g+2r$ and $L_3\approx 3e_g+2r$, hence
+\[ e_g = \tfrac{1}{2}(L_3-L_1),\qquad r=\tfrac12(L_1-e_g),\qquad f = (1-e_g)^{N_{2q}}(1-r)^{n}, \]
+with $N_{2q}$ counted on the transpiled circuit so that routing SWAPs count. This model is used by the spec cut-point path.
+
+\para{Calibrated survival anchor.} Experiments showed that the derived anchor works only because two errors cancel: it charges the whole Bell loss (one gate plus two readouts) per gate, but counts gates on the logical circuit, where a Toffoli is one gate instead of about six. The differential probe errs the other way because it misses single-qubit, idle and crosstalk noise. The calibrated anchor therefore fits the two per-unit losses directly on held-out calibration runs of correct programs \emph{from other families}:
+\begin{equation}
+\log\frac{\hat q}{p} = A\,N_{2q}^{\mathrm{compiled}} + B\,n_{\mathrm{bits}} + \epsilon, \qquad \epsilon \sim (0,\sigma^2),
+\label{eq:survival}
+\end{equation}
+by least squares without intercept, leaving out the family of the program being judged. The anchor is the lower prediction bound minus the Wilson shot margin:
+\begin{equation}
+\tau_{\mathrm{cal}} = \max\!\Big(0,\; p\,e^{\min(0,\hat\mu)-z\hat\sigma} - h_{\mathrm{W}}\big(p\,e^{\min(0,\hat\mu)-z\hat\sigma}, N\big)\Big),\qquad \hat\mu = \hat A N_{2q}^{\mathrm{compiled}} + \hat B n_{\mathrm{bits}}.
+\label{eq:calibrated}
+\end{equation}
+On FakeBrisbane the fit gives about 0.74\% loss per compiled two-qubit gate and 1.0\% per measured bit (Figure~\ref{fig:survival}). The circuit under test is never used as a reference: the model needs only a one-off characterisation of the device on unrelated programs.
+
+\subsect{3.2.4 Detectability Ceiling}
+
+\begin{proposition}[Detectability ceiling]
+\label{prop:ceiling}
+Let $C'$ be a faulty version of $C$ with the same ideal outcome distribution over the measured bits, that is, total-variation distance $0$. Then every oracle whose verdict depends only on the shot record and on $(\varphi, f)$ gives $C$ and $C'$ the same verdict distribution in the noise-free limit, so no such oracle detects $C'$.
+\end{proposition}
+\begin{proof}
+In the noise-free limit the shot records of $C$ and $C'$ are i.i.d. samples from the same distribution, so any function of the record, and therefore any verdict, has the same distribution for both.
+\end{proof}
+
+The proposition turns ``the oracle missed it'' into a testable claim. In the 210-circuit benchmark, 30 of the 163 faults have TVD $=0$ (most are phase-only mutations, such as a $Z$ gate inserted just before measurement), so no computational-basis oracle can exceed recall $133/163=0.816$ on the full suite. We therefore report recall both on all faults and on the 133 detectable ones.
+
+\subsect{3.2.5 End-to-End Solution}
+
+Putting the parts together, a TempoQ verification proceeds as follows: parse $\varphi$ and build its counter-free monitor; compute $p$ exactly; transpile $C$ for the backend; run the probe and compute the anchor ($\tau_{\mathrm{derived}}$ by default, $\tau_{\mathrm{cal}}$ when a device characterisation exists); execute $C$; split the shots into windows; emit letters by comparing each window with the anchor in the direction given by $\bowtie$; run the monitor; and return the verdict with the full chain of quantities as evidence. Algorithms 1--4 in Section 5.3.2 give the procedures.
+
+\sect{3.3 Work Breakdown Structure}
+
+The work was divided into six modules, each with deliverable components (Figure~\ref{fig:wbs}). The modules map to the objectives as follows: M1 to O1; M2 and M3 to O2 and O3; M5 to O4; and M4 and M6 to O5.
+
+\begin{figure}[!htb]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize,
+  root/.style={draw, thick, fill=blue!12, rounded corners=3pt, align=center, minimum width=4.6cm, minimum height=0.9cm},
+  mod/.style={draw, fill=blue!5, rounded corners=2pt, align=center, text width=2.55cm, minimum height=0.95cm},
+  leaf/.style={draw=gray!60, fill=white, align=left, text width=2.45cm, font=\scriptsize, inner sep=3pt}]
+\node[root] (r) at (8.25,0) {\textbf{TempoQ}\\Noise-adaptive temporal verification};
+\foreach \i/\t in {0/{M1 Research\\and theory}, 1/{M2 Specification\\layer}, 2/{M3 Circuit and\\noise layer}, 3/{M4 Execution and\\hardware}, 4/{M5 Evaluation\\and statistics}, 5/{M6 Product and\\reporting}} {
+  \node[mod] (m\i) at (\i*3.3,-1.8) {\textbf{\t}};
+  \draw (r.south) -- ++(0,-0.4) -| (m\i.north);
+}
+\node[leaf, below=0.25cm of m0] (l0) {$\cdot$ Literature survey\\$\cdot$ QFA--LTL mapping\\$\cdot$ Star-free proof\\$\cdot$ FF bound, power\\$\cdot$ Detectability ceiling};
+\node[leaf, below=0.25cm of m1] (l1) {$\cdot$ Lark grammar\\$\cdot$ Parser / AST\\$\cdot$ Monitor automata\\$\cdot$ Windowed monitor\\$\cdot$ Spec consistency tests};
+\node[leaf, below=0.25cm of m2] (l2) {$\cdot$ CircuitQFA compiler\\$\cdot$ Gate decomposition\\$\cdot$ ZKC Bell probe\\$\cdot$ Anchors (derived,\\\ \ robust, calibrated)};
+\node[leaf, below=0.25cm of m3] (l3) {$\cdot$ Aer + fake backends\\$\cdot$ IBM Runtime runner\\$\cdot$ Job logging, dry run\\$\cdot$ Layout-aware probe\\$\cdot$ Noise injection};
+\node[leaf, below=0.25cm of m4] (l4) {$\cdot$ 210-circuit suite\\$\cdot$ Mutation operators\\$\cdot$ Exact labelling\\$\cdot$ Bootstrap, McNemar\\$\cdot$ Hardware campaigns};
+\node[leaf, below=0.25cm of m5] (l5) {$\cdot$ CLI and JSON report\\$\cdot$ FastAPI console\\$\cdot$ Landing page, demos\\$\cdot$ Oracle generator\\$\cdot$ Paper and report};
+\foreach \i in {0,...,5} \draw (m\i) -- (l\i);
+\end{tikzpicture}}
+\figcap{fig:wbs}{Work breakdown structure of TempoQ}
+\end{figure}
+
+\sect{3.4 Tools and Technologies Used}
+
+TempoQ is written in Python 3.12 and packaged with \texttt{pyproject.toml} as \texttt{qfa-verify}. Qiskit 2.6 provides circuits and transpilation, Qiskit Aer 0.18 the noisy simulator with FakeBrisbane and FakeSherbrooke noise models, and Qiskit IBM Runtime the \texttt{SamplerV2} interface to real processors. Lark parses the LTL fragment; NumPy and SciPy carry the amplitude arithmetic, exact binomial quantiles, regression and bootstrap; Matplotlib produces the figures; and Graphviz draws automata. The product layer uses FastAPI and Uvicorn for the server, plain HTML, CSS and JavaScript (with self-hosted Bricolage Grotesque, Newsreader and IBM Plex Mono fonts) for the landing page and console, and Docker for packaging. Development used Git and GitHub with a branch and pull request per change, and pytest for 207 automated tests. Table~\ref{tab:tools} in Section 2.1.4 gives the reasons for each choice, and Figure~\ref{fig:stack} shows how the technologies are layered.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[font=\small, lay/.style={draw, minimum height=0.8cm, text width=12.2cm, align=center}]
+\node[lay, fill=gray!8] (a) at (0,0) {\textbf{Interfaces:} \texttt{verify.py} CLI \quad FastAPI + Uvicorn REST API \quad HTML/CSS/JS console and landing page};
+\node[lay, fill=blue!6, below=0pt of a] (b) {\textbf{TempoQ core (Python):} Lark parser \quad monitors \quad CircuitQFA \quad anchors \quad explanations \quad oracle generator};
+\node[lay, fill=green!6, below=0pt of b] (c) {\textbf{Analysis:} NumPy \quad SciPy \quad Pandas \quad Matplotlib \quad Graphviz \quad pytest};
+\node[lay, fill=orange!8, below=0pt of c] (d) {\textbf{Quantum SDK:} Qiskit (transpiler, fake backends) \quad Qiskit Aer \quad Qiskit IBM Runtime};
+\node[lay, fill=orange!16, below=0pt of d] (e) {\textbf{Execution:} local CPU simulation \quad IBM Heron r2 processors (\texttt{ibm\_marrakesh}, \texttt{ibm\_fez})};
+\end{tikzpicture}
+\figcap{fig:stack}{Technology stack of TempoQ}
+\end{figure}

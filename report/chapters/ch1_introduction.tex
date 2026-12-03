@@ -1,0 +1,224 @@
+%==============================================================
+% CHAPTER 1: INTRODUCTION
+%==============================================================
+\clearpage\addtoc{4pt}{\B{1 - INTRODUCTION}}
+\pghead{INTRODUCTION}
+\vspace{-14pt}
+\sect{1.1 Project Overview}
+
+Quantum computing has moved from a theoretical curiosity to an engineering discipline. IBM, Google, Quantinuum and others now operate programmable processors with more than a hundred qubits that anyone can reach through the cloud, and toolkits such as Qiskit \rc{javadi2024} let a student write, compile and run a quantum program in a few lines of Python. These machines belong to the \emph{Noisy Intermediate-Scale Quantum} (NISQ) era \rc{preskill2018}: they are large enough to be interesting but too noisy to run error-corrected algorithms. Every gate, every idle moment and every measurement introduces a small error, and those errors change from one calibration cycle to the next.
+
+This creates a software-assurance problem that classical testing has never had to solve. A classical unit test compares an output with an expected value. A quantum program has no single output. It is executed for thousands of \emph{shots}; each shot ends in a measurement that collapses the state to one bit string, and the program's behaviour is the probability distribution over those bit strings \rc{nielsen2010}. The same correct circuit produces a different histogram on every run, and the histogram moves further when the device drifts. A correct program can therefore look broken on a bad day, and a broken program can look acceptable on a good one. Deciding \emph{whether this particular noisy run is acceptable} is the test-oracle problem of quantum software, and recent surveys list it among the field's main open problems \rc{ramalho2025}, \rc{miranskyy2020}.
+
+This capstone project addresses that problem with \textbf{TempoQ}, a noise-adaptive verification framework for quantum programs. Its underlying method, which we call \textbf{QFA-LTL}, starts from the theoretical relation between Linear Temporal Logic (LTL) and quantum finite automata (QFA) proved by Bhatia and Kumar \rc{bhatia2020}. That work shows which temporal properties quantum automata can and cannot recognise. We take the next step that the paper leaves open: what an LTL verdict means when the word being checked is \emph{produced} by a noisy quantum device rather than read by an ideal one.
+
+In TempoQ, a user supplies two things: a quantum circuit, and a property written in a small temporal language over measured probabilities. For example, \texttt{F(prob(|11>) > 0.85)} says that the probability of observing \texttt{11} should \emph{eventually} exceed 0.85 in the monitored trace, and \texttt{G(prob(|00>) < 0.10)} says that \texttt{00} should \emph{always} stay rare. The framework then does four things automatically:
+
+\begin{enumerate}[leftmargin=2em,itemsep=2pt,topsep=2pt]
+\item It \textbf{parses} the property with a formal grammar and builds a small monitor automaton for it.
+\item It \textbf{measures the device} with a 4096-shot Bell-state calibration probe and computes the loss $\varepsilon$ for this run.
+\item It \textbf{derives a pass mark} that combines the exact ideal probability of the target outcomes (from a validated circuit compiler), the measured noise and the shot-sampling uncertainty. No outcome of the circuit under test is used to set the threshold.
+\item It \textbf{runs the circuit}, cuts the shot record into windows, feeds the windows to the monitor and returns PASS or FAIL with a structured, human-readable explanation.
+\end{enumerate}
+
+The project began in early 2026 as a study of the QFA--LTL relationship and grew, over two semesters, into a working product. At the mid-semester evaluation (August 2026) the framework ran only on simulators, its benchmark had 24 circuits and its hardware path was a stub. Since then the team has (i) implemented and used the IBM hardware runner on two real 156-qubit processors, \texttt{ibm\_marrakesh} and \texttt{ibm\_fez}; (ii) grown the benchmark to 210 circuits whose ground truth is computed from the exact statevector; (iii) written down the formal semantics with proofs; (iv) replaced the heuristic threshold with a derived and then a calibrated survival anchor; (v) re-run every comparison with circuit-level exact confidence intervals and Holm-corrected paired tests; and (vi) rebuilt the web interface as a product, with a landing page, guided demonstrations, run history and an explanation of every verdict.
+
+The headline result is that the calibrated survival anchor catches 78.1\% of all injected faults and 94.9\% of the faults that are detectable in principle, while \textbf{none of the 37 correct programs fails}. It is significantly better than standard statistical baselines and statistically indistinguishable from a golden-reference oracle that needs to run the correct circuit on the device, which TempoQ never does. Just as important for a research report, the project also measures what does \emph{not} work: 18\% of realistic faults are invisible to any measurement-based oracle, a seemingly better layout-aware probe made hardware recall worse, and one deep circuit family (QAOA) is still too close to its threshold. Chapter 5 reports all of these.
+
+\subsect{1.1.1 Technical Terminology}
+
+The following terms are used throughout this report.
+
+\para{Qubit, gate and circuit.} A qubit is the quantum analogue of a bit; its state is a unit vector $\alpha|0\rangle+\beta|1\rangle$ with $|\alpha|^2+|\beta|^2=1$. Gates are unitary operations on one or two qubits (for example the Hadamard $H$, the Pauli $X$ and $Z$, and the controlled-NOT, CX). A circuit is a sequence of gates followed by measurement \rc{nielsen2010}.
+
+\para{Shot, counts and target mass.} One execution of a circuit followed by measurement is a \emph{shot}; it yields one bit string. Running $N$ shots yields a histogram of \emph{counts}. For a set $T$ of target bit strings, the \emph{target mass} is the fraction of shots whose outcome lies in $T$; its ideal value is $p=\sum_{b\in T}|\langle b|U|0\rangle|^2$.
+
+\para{Noise, fidelity and loss.} Real devices suffer gate errors, decoherence, crosstalk and readout (SPAM) errors \rc{tannu2019}. We summarise the device's condition by the \emph{loss} $\varepsilon = 1 - F$, where $F$ is the measured fidelity of a two-qubit Bell state, the fraction of shots in \texttt{00} or \texttt{11}.
+
+\para{NISQ.} Noisy Intermediate-Scale Quantum: devices with tens to a few hundred qubits and no full error correction \rc{preskill2018}.
+
+\para{Transpilation.} Compiling a logical circuit to a device's native gates (on IBM Heron processors, CZ, $\sqrt{X}$ and $R_Z$) and its qubit connectivity. Routing inserts SWAP gates, so the executed circuit is usually much deeper than the logical one.
+
+\para{Linear Temporal Logic (LTL).} A logic over sequences of observations \rc{pnueli1977}. $\mathbf{F}\,\pi$ (``eventually $\pi$'') holds if $\pi$ holds at some position; $\mathbf{G}\,\pi$ (``globally $\pi$'') holds if $\pi$ holds at every position. Bounded forms $\mathbf{F}_{\le k}$ and $\mathbf{G}_{\le k}$ restrict attention to the first $k{+}1$ positions. On finite traces the semantics is that of LTL$_f$ \rc{degiacomo2013}.
+
+\para{Quantum finite automaton (QFA).} A finite-state machine whose state is a quantum superposition and whose transitions are unitary. In a measure-once QFA (MO-1QFA) the state is measured once at the end of the input \rc{moore2000}; in a measure-many QFA (MM-1QFA) it is measured after every symbol \rc{kondacs1997}.
+
+\para{Star-free and counter-free.} A regular language is star-free if it can be written with letters, union, concatenation and complement but no Kleene star. By the theorems of Sch\"utzenberger, McNaughton--Papert and Kamp, a language is star-free if and only if it is LTL-definable and if and only if its minimal DFA is counter-free \rc{mcnaughton1971}, \rc{bhatia2020}.
+
+\para{Test oracle, verdict and anchor.} The oracle is the rule that turns a run into PASS or FAIL. In TempoQ the oracle compares the measured target mass with a threshold, which we call the \emph{anchor} because it is tied to the device's measured noise.
+
+\para{False failure and recall.} A \emph{false failure} is a FAIL on a correct program; the false-failure rate (FF) is their fraction among correct-program runs. \emph{Recall} is the fraction of faulty-program runs that receive FAIL. \emph{Precision} is the fraction of FAILs that are on faulty programs.
+
+\para{Total-variation distance (TVD).} $\mathrm{TVD}(P,Q)=\tfrac12\sum_b|P(b)-Q(b)|$. A fault whose ideal output distribution has TVD $=0$ from the correct one is \emph{measurement-invisible}.
+
+\subsect{1.1.2 Problem Statement}
+
+Given a quantum circuit $C$, a temporal property $\varphi$ over its measured probabilities, and a noisy backend $B$ whose error rates are unknown in advance and change over time, decide whether an execution of $C$ on $B$ satisfies $\varphi$, so that (a) correct programs pass with a guaranteed high probability despite the noise, (b) faulty programs fail as often as the information in the measurements allows, and (c) the decision is explained in terms a developer can audit. The threshold must be set \emph{without} running a known-correct reference version of $C$ on the device, because in practice such a reference often does not exist and device time is expensive.
+
+\subsect{1.1.3 Goal}
+
+The goal of the project is to build and evaluate a verification framework that turns the Bhatia--Kumar theory of LTL and quantum automata into a practical, noise-aware test oracle for NISQ programs, and to establish, with statistically defensible experiments on simulators and on real IBM hardware, how well it separates correct programs from faulty ones and where its limits lie.
+
+\subsect{1.1.4 Solution}
+
+TempoQ solves the problem with a five-stage pipeline (Chapter 4 gives the architecture and Chapter 5 the algorithms).
+
+\begin{enumerate}[leftmargin=2em,itemsep=2pt,topsep=2pt]
+\item \textbf{Specification.} A Lark grammar \rc{lark} parses properties of the form \texttt{F}/\texttt{G}/\texttt{F<=k}/\texttt{G<=k} around a sum of basis-state probabilities compared with a constant. The parsed property is the single source of truth: it supplies the target outcomes, the comparison direction and the bound.
+\item \textbf{Monitor.} The property is compiled to a counter-free DFA with explicit accepting and violating states. We prove that this is exactly the right automaton class (Proposition~\ref{prop:starfree}).
+\item \textbf{Ideal model.} A sparse amplitude-tracking compiler (CircuitQFA) computes the exact ideal target mass $p$. It agrees with Qiskit's statevector simulator to within $8.9\times10^{-16}$ on 60 random circuits.
+\item \textbf{Calibration and anchor.} A Bell-state probe measures $\varepsilon$ on the device just before the run. The \emph{derived anchor} predicts the noisy target mass as $p(1-\varepsilon)^V$ and subtracts a Wilson margin \rc{wilson1927}; the \emph{calibrated survival anchor} replaces the single loss with per-gate and per-bit losses fitted on unrelated programs.
+\item \textbf{Execution and verdict.} The circuit runs on Qiskit Aer with an IBM noise model or on a real IBM processor through Qiskit Runtime. Windows of shots become letters, the monitor reads the word, and the framework returns PASS/FAIL with a JSON report and a plain-language explanation of why.
+\end{enumerate}
+
+\sect{1.2 Need Analysis}
+
+\para{Testing is the bottleneck of quantum software.} Studies of real quantum programs and platforms find that bugs are common and that many of them are silent: the program runs, returns a plausible histogram and is simply wrong \rc{paltenghi2023}, \rc{zhao2021bugs4q}. Because measurement destroys the state and outputs are random, developers cannot inspect intermediate values or compare outputs exactly, which is why the test-oracle problem is listed as a central challenge in every recent roadmap of quantum software engineering \rc{ramalho2025}, \rc{miranskyy2020}.
+
+\para{Hardware noise is not a constant.} Device characterisation work shows that error rates differ across qubits and change across calibration cycles \rc{cross2019}, \rc{murali2019}, \rc{tannu2019}. On the two IBM Heron processors we used on the same afternoon, the Bell-probe loss was 0.027 on one and 0.056 on the other, a factor of two. A hard-coded pass mark that is right for one of them is wrong for the other. This drives two costly failure modes: false alarms on correct code, which waste developer time and paid device credits on re-runs, and missed bugs, which reach published results.
+
+\para{Formal specifications are missing from practice.} Most quantum tests today are hand-written assertions on one basis state. Temporal logic gives a precise and familiar language for ``eventually'' (reachability) and ``always'' (invariance) properties, and runtime verification gives a standard way to monitor them \rc{bauer2011}. The theory connecting LTL to quantum automata exists \rc{bhatia2020}, but no tool used it to check noisy runs.
+
+\para{Cost and access.} Real-device time is scarce: the IBM Open Plan that this project used provides 600 seconds of processor time per month. An oracle that needs reference runs of every correct circuit on the device (the golden-reference approach) doubles that cost. A method that needs only a short probe and a one-off device characterisation fits within such budgets.
+
+\para{Significance.} A reliable, noise-aware and explainable oracle would let quantum developers put tests into continuous integration, let researchers report whether an experiment's output was consistent with its specification on the day it ran, and let educators show students what ``correct'' means for a probabilistic program. TempoQ is designed for exactly these uses.
+
+\sect{1.3 Research Gaps}
+
+From the literature survey in Section 2.1 we identify six research gaps. Each one is narrow enough to be addressed and evaluated within this project; Table~\ref{tab:gaps} summarises them.
+
+\para{Gap 1: No noise-aware temporal oracle for executions.} Quantum model checking \rc{ying2021}, \rc{feng2013}, \rc{gay2008} and quantum Hoare logic \rc{ying2011}, \rc{liu2019} verify properties of ideal programs and density matrices. They answer ``is the program correct in principle?'', not ``is this noisy run acceptable?''. Runtime verification of LTL \rc{bauer2011} assumes Boolean observations, not windows of probabilistic shots whose distribution is distorted by device noise.
+
+\para{Gap 2: Static thresholds in quantum testing.} Statistical assertions \rc{huang2019}, property-based testing \rc{honarvar2020}, \rc{pontolillo2025} and metamorphic testing \rc{paltenghi2023} all compare measured frequencies with expected values using fixed significance levels or tolerances. None of them adapts the pass mark to the device's measured noise for the run, even though characterisation studies show that noise varies by device and by day \rc{cross2019}, \rc{murali2019}.
+
+\para{Gap 3: The QFA--LTL theory has not been applied to noisy devices.} Bhatia and Kumar \rc{bhatia2020} prove that LTL-definable languages are exactly the star-free ones and relate them to the language classes of measure-once, measure-many and Latvian QFA, and their survey \rc{bhatia2019survey} lists applications as future work. The noisy-device case, in which the quantum system produces the word and noise distorts the acceptance probability, is left open. Classical results on QFA power \rc{kondacs1997}, \rc{ambainis1998}, \rc{brodsky2002} are likewise stated for ideal machines.
+
+\para{Gap 4: Ideal equivalence is not run acceptability.} Equivalence checkers such as QCEC \rc{burgholzer2021} prove that two circuits implement the same unitary. They are exact and powerful, but they work on noise-free semantics and cannot say whether a particular execution on hardware met its requirement.
+
+\para{Gap 5: No characterised detectability boundary.} Mutation tools such as Muskit \rc{mendiluze2021} and QMutPy \rc{fortunato2022} report mutation scores, and coverage studies \rc{ali2021} measure how often tests fail, but they do not separate faults that are \emph{undetectable in principle} by the chosen observable from faults the oracle simply missed. Without this separation, recall figures are hard to interpret and easy to over-claim.
+
+\para{Gap 6: Weak statistical evaluation of quantum test oracles.} Many evaluations report point estimates from a handful of circuits and treat repeated seeds as independent samples. The roadmap of Ramalho et al. \rc{ramalho2025} names flaky and statistically fragile tests as an open problem. Circuit-level exact confidence intervals \rc{clopper1934}, paired tests \rc{mcnemar1947} and multiple-comparison control \rc{holm1979} are rarely used.
+
+\tabcap{tab:gaps}{Research gaps identified from the literature and TempoQ's response}
+{\tbl\renewcommand{\arraystretch}{1.15}
+\noindent\begin{tabularx}{\textwidth}{|C{22pt}|L{95pt}|Y|L{115pt}|}
+\hline
+\B{No.} & \B{Gap} & \B{Evidence in literature} & \B{TempoQ response}\\ \hline
+G1 & No noise-aware temporal oracle for executions & Model checking and Hoare logic target ideal semantics \rc{ying2021}, \rc{liu2019}; LTL runtime verification assumes Boolean traces \rc{bauer2011} & Windowed LTL$_f$ semantics over shot records with a noise-adapted cut-point\\ \hline
+G2 & Static thresholds & Assertions and property-based tests use fixed tolerances \rc{huang2019}, \rc{honarvar2020}, \rc{pontolillo2025}; noise varies by device and day \rc{cross2019} & Per-run Bell probe; derived and calibrated survival anchors\\ \hline
+G3 & QFA--LTL theory not applied to noisy devices & Results are for ideal QFA \rc{bhatia2020}, \rc{kondacs1997}, \rc{brodsky2002} & Device as word producer; star-free fragment; false-failure bound\\ \hline
+G4 & Ideal equivalence $\neq$ run acceptability & QCEC checks unitaries, not executions \rc{burgholzer2021} & Verdict on the measured run, complementary to QCEC\\ \hline
+G5 & No detectability boundary & Mutation scores do not separate undetectable faults \rc{mendiluze2021}, \rc{fortunato2022} & Every fault labelled by exact TVD; recall reported on detectable subset\\ \hline
+G6 & Weak statistics & Flaky tests and fragile evaluation \rc{ramalho2025} & Cluster bootstrap, exact CIs, McNemar with Holm correction\\ \hline
+\end{tabularx}}
+
+\sect{1.4 Problem Definition and Scope}
+
+\para{Problem definition.} Let $C$ be a quantum circuit on $n$ qubits whose measured bits are $\{0,1\}^n$, let $\varphi$ be a property in the fragment $\varphi ::= \mathbf{F}\pi \mid \mathbf{G}\pi \mid \mathbf{F}_{\le k}\pi \mid \mathbf{G}_{\le k}\pi$ with $\pi = (\sum_{b\in T}\mathrm{prob}(b) \bowtie t)$, and let $B$ be a backend whose noise is unknown before the run. Construct an oracle $\mathcal{O}(C,\varphi,B)\in\{\mathrm{PASS},\mathrm{FAIL}\}$ that uses only the specification, the circuit's structure, a calibration probe on $B$ and the shot record of the run, such that $\Pr[\mathrm{FAIL}\mid C \text{ satisfies } \varphi \text{ ideally}]\le\alpha$ under a stated noise model, and such that the probability of FAIL on faulty circuits is as high as possible.
+
+\para{In scope.}
+\begin{itemize}[leftmargin=2em,itemsep=1pt,topsep=2pt]
+\item The restricted LTL fragment above, with single or multiple target basis states and the comparisons $>,\ge,<,\le$.
+\item Circuits given as Qiskit objects, OpenQASM 2 files \rc{openqasm} or Python sources, up to 16 qubits for exact ideal analysis.
+\item Execution on Qiskit Aer with IBM fake-backend noise models (FakeBrisbane, FakeSherbrooke) and on real IBM processors through Qiskit Runtime.
+\item Threshold strategies (derived, calibrated survival, robust, spec cut-point) and baselines (fixed, Wilson, Hoeffding, golden-reference, no-calibration ablation).
+\item A 210-circuit benchmark with exact ground truth, statistical evaluation, a CLI, a web console and an oracle generator.
+\end{itemize}
+
+\para{Out of scope.} Full LTL with Until, Next and arbitrary Boolean nesting; verification of fault-tolerant logical circuits; exact analysis beyond classical simulation scale; phase-sensitive observables (identified as future work); and any claim that the classical monitor is itself a quantum automaton.
+
+\sect{1.5 Assumptions and Constraints}
+
+Table~\ref{tab:assumptions} lists the assumptions under which TempoQ's guarantees hold, and Table~\ref{tab:constraints} the constraints that shaped its design.
+
+\tabcap{tab:assumptions}{Assumptions}
+{\tbl\renewcommand{\arraystretch}{1.15}
+\noindent\begin{longtable}{|c|p{392pt}|}
+\hline
+\B{S. No.} & \centering\B{Assumptions}\tabularnewline \hline
+\B{1} & \textbf{Independent shots.} Shots of one job are assumed independent and identically distributed draws from the device's output distribution for that job. The windowed monitor and the binomial margins rely on this. Slow drift within a single job of a few seconds is assumed negligible; drift between jobs is what the probe captures.\\ \hline
+\B{2} & \textbf{Probe represents the run.} The Bell-state probe is run on the same backend immediately before the circuit under test and is assumed to reflect the device's condition during that run. For the default ``device'' probe the probe pair is the first coupled pair of the chip; the opt-in ``layout'' probe uses the circuit's own physical qubits.\\ \hline
+\B{3} & \textbf{Depolarising-style decay.} The derived anchor assumes that noise shrinks the ideal target mass multiplicatively, $q\approx p(1-\varepsilon)^V$, with back-flow toward the uniform distribution as in a global depolarising channel. Coherent and correlated errors are assumed small; Section 5.5 shows where this fails (QAOA).\\ \hline
+\B{4} & \textbf{Correct specification.} The user's property is assumed to describe the intended behaviour correctly. If the property itself is wrong (for example a GHZ property demanding 0.7 on \texttt{|111>}, which the ideal state cannot exceed), TempoQ reports the impossibility in its explanation but cannot repair the property.\\ \hline
+\B{5} & \textbf{Unitary circuits with final measurement.} The exact compiler natively handles eleven gates (H, X, Z, CX, CZ, CP, RX, RY, RZ, RZZ, SWAP); any other unitary gate (S, T, U, SX, Toffoli, ECR and so on) is first decomposed into this set. Circuits with mid-circuit reset or classically controlled operations are rejected with an error, because a single pure state cannot describe them; the compiler never falls back to a default probability.\\ \hline
+\B{6} & \textbf{Characterisation runs are available.} The calibrated survival anchor assumes a one-off set of calibration runs of \emph{other} correct programs on the same device (leave-one-family-out). It never uses runs of the circuit under test.\\ \hline
+\B{7} & \textbf{User environment.} The user is assumed to have Python 3.11 or newer, a modern web browser for the console, and, for real-hardware runs, an IBM Quantum account whose credentials are stored locally by Qiskit and never by TempoQ.\\ \hline
+\end{longtable}}
+
+\tabcap{tab:constraints}{Constraints}
+{\tbl\renewcommand{\arraystretch}{1.15}
+\noindent\begin{longtable}{|c|p{392pt}|}
+\hline
+\B{S. No.} & \centering\B{Constraints}\tabularnewline \hline
+\B{1} & \textbf{Hardware budget.} The IBM Open Plan provides 600 seconds of processor time per month. All hardware experiments in this report (three campaigns, 24 circuits each, up to 5 repetitions on two devices) had to fit within that budget, which limits the number of hardware repetitions and rules out a 210-circuit hardware run.\\ \hline
+\B{2} & \textbf{Classical simulation limit.} The exact compiler tracks amplitudes classically, so its cost grows exponentially with the number of qubits in superposition. It is capped at 16 qubits, and the support of the state is truncated with the dropped probability recorded.\\ \hline
+\B{3} & \textbf{Measurement-only observable.} The oracle sees only computational-basis counts. Faults that change phases but not the measured distribution cannot be detected by construction (Proposition~\ref{prop:ceiling}).\\ \hline
+\B{4} & \textbf{Simulator fidelity.} FakeBrisbane and FakeSherbrooke are static snapshots of device calibrations. They model gate, readout and relaxation errors but not drift or all crosstalk, so simulator results must be confirmed on hardware.\\ \hline
+\B{5} & \textbf{Fragment expressiveness.} By Theorem 3 of \rc{bhatia2020}, counting properties such as ``$\pi$ holds in every even window'' are not LTL-definable. They are outside the fragment by design.\\ \hline
+\B{6} & \textbf{Compute time.} A full 210-circuit benchmark (12 seeds, 2 repetitions, 2 shot budgets, 10 strategies) takes about 45 minutes on four CPU cores; experiments were planned around this.\\ \hline
+\B{7} & \textbf{Team and schedule.} Four students over two semesters, alongside other coursework, with fixed evaluation dates (mid-semester in August 2026 and end-semester in December 2026).\\ \hline
+\end{longtable}}
+
+\sect{1.6 Standards}
+
+TempoQ is a research prototype, not a certified safety-critical product. The following standards and conventions were followed as engineering practice:
+
+\begin{itemize}[leftmargin=2em,itemsep=1pt,topsep=2pt]
+\item \textbf{ISO/IEC/IEEE 29148:2018} \rc{ieee29148} for the structure of the Software Requirements Specification in Section 2.3.
+\item \textbf{OpenQASM 2/3} \rc{openqasm} and Qiskit's \texttt{QuantumCircuit} as circuit interchange formats.
+\item \textbf{LTL / LTL$_f$} notation following Pnueli \rc{pnueli1977} and De Giacomo and Vardi \rc{degiacomo2013}, restricted to the implemented fragment.
+\item \textbf{PEP 8} Python style, \textbf{pytest} for automated tests and \textbf{semantic versioning} for the package (\texttt{pyproject.toml}).
+\item \textbf{JSON (RFC 8259)} for machine-readable reports and \textbf{HTTP/REST} conventions with an OpenAPI schema for the FastAPI service \rc{fastapi}.
+\item \textbf{Reporting statistics}: 95\% confidence intervals, exact Clopper--Pearson bounds \rc{clopper1934}, Wilson score intervals \rc{wilson1927} and Holm-adjusted $p$-values \rc{holm1979}.
+\item \textbf{IEEE} citation style for references, adapted to the department's format.
+\end{itemize}
+
+\sect{1.7 Objectives}
+
+The project objectives were approved by the mentor at the proposal stage and are unchanged since. Table~\ref{tab:objectives} lists them; Section 5.7 validates each one against the evidence in this report.
+
+\tabcap{tab:objectives}{Approved project objectives}
+{\tbl\renewcommand{\arraystretch}{1.2}
+\noindent\begin{tabularx}{\textwidth}{|C{28pt}|Y|}
+\hline
+\B{No.} & \B{Objective}\\ \hline
+O1 & To conduct a comprehensive literature survey of quantum software verification, quantum finite automata and linear temporal logic.\\ \hline
+O2 & To propose a verification framework grounded in the relationship between QFA and LTL.\\ \hline
+O3 & To define and implement the involvement of LTL in the framework.\\ \hline
+O4 & To evaluate the proposed approach using representative benchmarks and baselines.\\ \hline
+O5 & To design and develop a functional software prototype.\\ \hline
+\end{tabularx}}
+
+\sect{1.8 Methodology Used}
+
+The project follows an \emph{experimental} investigative methodology (justified in Section 3.1). Theory first defines what a correct verdict means: the LTL fragment, its automata and the noise model. The framework is then implemented in layers, each with unit tests. Its behaviour is studied in controlled experiments in which the ground truth is known exactly: correct programs form the control group, injected faults the treatment group, and threshold strategies, shot budgets and backends are the independent variables. Recall, false-failure rate and precision are the dependent variables. Hypotheses are tested with paired, multiple-comparison-corrected statistics, and simulator findings are confirmed on real IBM processors. The project was managed iteratively: work was planned in short cycles, every change was made on a branch and reviewed in a pull request before merging, and progress and design decisions were reviewed with the mentor at each milestone.
+
+\sect{1.9 Project Outcomes and Deliverables}
+
+Table~\ref{tab:deliverables} lists the project's deliverables. All software and data are in the project repository \rc{tempoqrepo}.
+
+\tabcap{tab:deliverables}{Project outcomes and deliverables}
+{\tbl\renewcommand{\arraystretch}{1.15}
+\noindent\begin{tabularx}{\textwidth}{|C{22pt}|L{120pt}|Y|}
+\hline
+\B{No.} & \B{Deliverable} & \B{Description and evidence}\\ \hline
+D1 & Formal semantics & LTL fragment over window words, star-freeness proof, false-failure bound, detection power and detectability ceiling (Section 3.2).\\ \hline
+D2 & Specification layer & Lark grammar, parser and monitor automata for $\mathbf{F}$, $\mathbf{G}$, $\mathbf{F}_{\le k}$, $\mathbf{G}_{\le k}$.\\ \hline
+D3 & Exact circuit compiler & Sparse amplitude-tracking CircuitQFA with tracked truncation error; validated to $8.9\times10^{-16}$.\\ \hline
+D4 & Noise-adaptive oracle & ZKC probe, derived, robust, spec cut-point and calibrated survival anchors, metrics and verdict logic.\\ \hline
+D5 & Hardware runner & IBM Qiskit Runtime execution with job logging and dry-run mode; runs on \texttt{ibm\_marrakesh} and \texttt{ibm\_fez}.\\ \hline
+D6 & Benchmark and statistics & 210-circuit suite with exact labels, rigorous benchmark driver, cluster bootstrap, exact CIs, McNemar and Holm.\\ \hline
+D7 & Product & \texttt{verify.py} CLI, FastAPI web console with landing page, guided demos, history, exports and explanations, Docker image, oracle generator.\\ \hline
+D8 & Research outputs & Paper draft for IEEE QCE, this report, result write-ups and all raw result files.\\ \hline
+\end{tabularx}}
+
+\sect{1.10 Novelty of Work}
+
+\begin{enumerate}[leftmargin=2em,itemsep=2pt,topsep=2pt]
+\item \textbf{First application of the QFA--LTL relation to noisy executions.} We place the quantum device on the producing side of the word and keep the monitor a counter-free DFA. This choice is forced by the theory: measure-once QFA recognise only group languages, and even $\mathbf{F}\pi$ is not a group language (Section 3.2).
+\item \textbf{A noise-adapted cut-point with a false-failure bound.} The pass mark is derived from the specification, the circuit and a calibration probe, and Theorem~\ref{thm:ff} bounds its false-failure probability under the stated noise model.
+\item \textbf{A calibrated survival anchor that needs no reference runs.} It fits loss per compiled two-qubit gate and per measured bit on \emph{other} program families and matches a golden-reference oracle that does need reference runs.
+\item \textbf{An explicit detectability frontier.} Every one of 210 circuits is labelled from the exact statevector as correct, detectable, invisible or equivalent, so recall is reported both on all faults and on those any measurement oracle could catch.
+\item \textbf{Honest hardware validation, including negative results.} The framework was run on two real 156-qubit IBM processors, and the report includes a hypothesis that failed (the layout-aware probe) and the families where the model is weak.
+\item \textbf{An explainable product.} Every verdict comes with a step-by-step explanation (specification, probe, circuit size, anchor, comparison) and the number of shots that would have flipped it.
+\end{enumerate}

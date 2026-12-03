@@ -1,0 +1,148 @@
+%==============================================================
+% CHAPTER 7: PROJECT METRICS
+%==============================================================
+\clearpage\addtoc{4pt}{\B{7 - PROJECT METRICS}}
+\pghead{PROJECT METRICS}
+\vspace{-14pt}
+\sect{7.1 Challenges Faced}
+
+\para{Making the theory fit the practice.} The QFA--LTL theory is stated for ideal automata reading words, while our setting is a noisy device producing shots. It took several iterations to arrive at a semantics (window words, letter cut-point, counter-free monitor) that is both faithful to Bhatia and Kumar \rc{bhatia2020} and implementable. The key was reading their negative results as design constraints.
+
+\para{Ground truth.} Our first benchmark counted four circuits as bugs that were physically identical to, or indistinguishable from, the correct ones. Discovering this required computing the exact output distribution of every circuit and led to the detectability ceiling, one of the project's contributions.
+
+\para{Statistical power.} With 24 circuits no comparison was significant and the false-failure upper bound was 46\%. Building a 210-circuit suite with seeded mutation operators and exact labels, and learning to use cluster bootstrap and exact circuit-level intervals, took much of the final part of the semester.
+
+\para{Modelling noise.} The derived anchor appeared to work but did so through cancelling errors, which surfaced only on 3-qubit Grover at 4096 shots. Diagnosing it required plotting survival against compiled depth (Figure~\ref{fig:survival}) and led to the calibrated survival anchor.
+
+\para{Hardware access.} The IBM Open Plan allows 600 seconds per month, and a system Python on one laptop could not complete TLS connections to IBM. We used a dedicated Python 3.12 environment, a dry-run mode that exercises the whole hardware path on a simulator, and budgeted every campaign in advance.
+
+\para{Product quality.} Making a research prototype usable by a non-expert, with a landing page, guided demos and plain-language explanations, required design skills outside the core syllabus, as well as careful wording so that the interface never over-claims.
+
+\sect{7.2 Relevant Subjects}
+
+Table~\ref{tab:subjects} lists the subjects from the BE curriculum whose knowledge was applied in the project.
+
+\tabcap{tab:subjects}{Relevant subjects and their application}
+{\tbl\renewcommand{\arraystretch}{1.15}
+\noindent\begin{tabularx}{\textwidth}{|L{150pt}|Y|}
+\hline
+\B{Subject} & \B{Application in TempoQ}\\ \hline
+Theory of Computation & Finite automata, regular and star-free languages, minimal DFA; QFA language classes\\ \hline
+Discrete Mathematics and Logic & Temporal logic, proofs, set and language operations\\ \hline
+Linear Algebra and Probability \& Statistics & Unitary evolution, amplitudes, binomial models, confidence intervals, hypothesis testing, regression\\ \hline
+Data Structures and Algorithms & Sparse state representation, automaton construction, complexity analysis\\ \hline
+Software Engineering & SRS, design diagrams, testing strategy, version control and code review\\ \hline
+Compiler Construction & Grammar design and LALR parsing of the LTL fragment; circuit transpilation\\ \hline
+Computer Networks and Web Technologies & REST API, HTTP, client--server deployment of the console\\ \hline
+Machine Learning / Data Analysis & Leave-one-family-out validation, bootstrap, model bias versus variance\\ \hline
+Quantum Computing (elective self-study) & Qubits, gates, measurement, noise, IBM hardware\\ \hline
+\end{tabularx}}
+
+\sect{7.3 Interdisciplinary Knowledge Sharing}
+
+TempoQ sits at the meeting point of four disciplines, and the team had to teach each other across them. \textbf{Physics}: quantum mechanics of qubits, decoherence and readout error explained why noise shrinks target probabilities and why readout dominates a Bell probe. \textbf{Mathematics and logic}: automata theory and temporal logic gave the specification language and its monitors, and probability theory gave the error bounds. \textbf{Statistics}: experimental design, resampling and multiple-comparison control made the evaluation defensible. \textbf{Software engineering and design}: architecture, testing, APIs and user-interface design turned the method into a product. Knowledge was shared through short internal write-ups for every result (now in the repository's \texttt{paper/} and results folders), pull-request reviews in which each change was explained before merging, and joint sessions with the mentor, whose research in quantum automata anchored the theory.
+
+\sect{7.4 Peer Assessment Matrix}
+
+Each member rated the contribution of every member, including themselves, on a scale from 1 (minimum) to 5 (maximum). Table~\ref{tab:peer} gives the matrix.
+
+\tabcap{tab:peer}{Peer assessment matrix (1 = minimum, 5 = maximum)}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|c|c|c|c|c|c|}
+\cline{3-6}
+\multicolumn{2}{c|}{} & \multicolumn{4}{c|}{Evaluation of}\\ \cline{3-6}
+\multicolumn{2}{c|}{} & S1 & S2 & S3 & S4\\ \hline
+\multirow{4}{*}{\begin{tabular}{@{}c@{}}Evaluation\\By\end{tabular}} & S1 & 5 & 5 & 5 & 4\\ \cline{2-6}
+ & S2 & 5 & 5 & 4 & 4\\ \cline{2-6}
+ & S3 & 5 & 5 & 5 & 4\\ \cline{2-6}
+ & S4 & 5 & 4 & 4 & 5\\ \hline
+\end{tabular}
+\end{center}
+\vspace{-4pt}
+Here:\\
+S1 - Yash Agnihotri (102303489)\\
+S2 - Chirag Bagga (102303898)\\
+S3 - Akshat Aggarwal (102303488)\\
+S4 - Gursimar Singh (102303797)
+
+\sect{7.5 Role Playing and Work Schedule}
+
+Table~\ref{tab:roles} gives each member's role and main responsibilities, and Figure~\ref{fig:gantt} the work schedule followed during 2026.
+
+\tabcap{tab:roles}{Roles and responsibilities}
+{\tbl\renewcommand{\arraystretch}{1.18}
+\noindent\begin{tabularx}{\textwidth}{|L{95pt}|L{95pt}|Y|}
+\hline
+\B{Member} & \B{Role} & \B{Responsibilities}\\ \hline
+Yash Agnihotri (102303489) & Project lead; theory and verification engine & Overall direction and mentor liaison; QFA--LTL semantics and proofs; anchors and calibrated survival model; IBM hardware runner and campaigns; integration and release\\ \hline
+Chirag Bagga (102303898) & Software development lead & Web console and landing page; FastAPI service; circuit trace and visualisations; product polish for the showcase\\ \hline
+Akshat Aggarwal (102303488) & Research and evaluation lead & Benchmark design and mutation operators; statistical evaluation; baselines and ablations; result analysis and figures\\ \hline
+Gursimar Singh (102303797) & Documentation and quality lead & Literature survey coordination; SRS and design documentation; test planning and test cases; reports and presentations\\ \hline
+\end{tabularx}}
+
+\begin{figure}[!htb]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{ganttchart}[hgrid, vgrid, x unit=1.05cm, y unit chart=0.55cm, title height=1,
+  bar/.append style={fill=blue!45, draw=blue!60!black}, bar height=0.55,
+  group/.append style={fill=gray!70}, milestone/.append style={fill=red!70, draw=red!60!black},
+  bar label font=\footnotesize, group label font=\footnotesize\bfseries, milestone label font=\footnotesize\itshape]{1}{12}
+\gantttitle{2026}{12} \\
+\gantttitle{Jan}{1}\gantttitle{Feb}{1}\gantttitle{Mar}{1}\gantttitle{Apr}{1}\gantttitle{May}{1}\gantttitle{Jun}{1}\gantttitle{Jul}{1}\gantttitle{Aug}{1}\gantttitle{Sep}{1}\gantttitle{Oct}{1}\gantttitle{Nov}{1}\gantttitle{Dec}{1} \\
+\ganttgroup{Research and theory}{1}{12} \\
+\ganttbar{Literature survey (all)}{1}{3} \\
+\ganttbar{QFA--LTL mapping, proposal}{2}{4} \\
+\ganttbar{Formal semantics and proofs (Yash)}{9}{12} \\
+\ganttgroup{Framework}{2}{12} \\
+\ganttbar{Parser, monitors, compiler}{2}{6} \\
+\ganttbar{Calibration and anchors}{4}{8} \\
+\ganttbar{Derived / calibrated anchors}{10}{12} \\
+\ganttbar{IBM hardware runner and runs}{11}{12} \\
+\ganttgroup{Evaluation}{5}{12} \\
+\ganttbar{24-circuit benchmark (Akshat)}{5}{8} \\
+\ganttbar{210-circuit suite, statistics}{10}{12} \\
+\ganttgroup{Product and documentation}{3}{12} \\
+\ganttbar{Web demo and console (Chirag)}{3}{9} \\
+\ganttbar{TempoQ landing page, product}{11}{12} \\
+\ganttbar{SRS, tests, reports (Gursimar)}{3}{12} \\
+\ganttmilestone{Mid-semester evaluation}{8} \\
+\ganttmilestone{Capstone showcase and end-semester report}{12}
+\end{ganttchart}}
+\figcap{fig:gantt}{Work schedule (Gantt chart), January--December 2026}
+\end{figure}
+
+\sect{7.6 Student Outcomes Description and Performance Indicators (A-K Mapping)}
+
+Table~\ref{tab:so} maps the student outcomes (SO1--SO7) of the course UCS794 Capstone Project to what was achieved in TempoQ. All listed outcomes apply to this project.
+
+\tabcap{tab:so}{SO1-SO7 Mapping for the course `UCS794- Capstone Project'}
+{\fontsize{10.5}{12.2}\selectfont
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.1}\noindent\begin{longtable}{|>{\centering\arraybackslash}p{28pt}|p{165pt}|p{222pt}|}
+\hline
+\rowcolor{yellow}\B{SO} & \B{SO Description} & \centering\B{Outcome}\tabularnewline \hline
+\endhead
+1.1 & Ability to identify and formulate problems related to computational domain & Identified the test-oracle problem for noisy quantum programs: correct circuits fail and buggy ones pass because hardware noise changes from run to run. Formulated it as a bounded-error decision over LTL properties of measured probabilities.\\ \hline
+1.2 & Apply engineering, science, and mathematics body of knowledge to obtain analytical, numerical, and statistical solutions to solve engineering problems. & Used automata theory (star-free languages, counter-free DFA), linear algebra (exact amplitude tracking), a depolarising noise model, binomial confidence bounds and Hoeffding's inequality to derive the noise-adapted threshold and prove its false-failure bound.\\ \hline
+2.1 & Design computing system(s) to address needs in different problem domains and build prototypes, simulations, proof of concepts, wherever necessary, that meet design and implementation specifications. & Designed a five-layer architecture and built a working product: library, CLI, REST API, web console, IBM hardware runner and oracle generator, meeting all must-have requirements of the SRS with 207 passing tests.\\ \hline
+2.2 & Ability to analyze the economic trade-offs in computing systems. & Analysed the cost of device time (600 s monthly quota; about US\$96 per minute commercially) and designed an oracle that needs no reference runs on the device, roughly halving device usage compared with golden-reference testing.\\ \hline
+3.1 & Prepare and present variety of documents such as project or laboratory reports according to computing standards and protocols. & Prepared the SRS (ISO/IEC/IEEE 29148 structure), design diagrams, result write-ups, an IEEE-format paper draft, the mid-semester and this end-semester report, and the showcase landing page.\\ \hline
+3.3 & Able to communicate effectively with peers in well organized and logical manner using adequate technical knowledge to solve computational domain problems and issues. & Communicated through reviewed pull requests, documented results and regular mentor reviews; explained the system to non-experts through guided demos and plain-language verdict explanations.\\ \hline
+4.1 & Aware of ethical and professional responsibilities while designing and implementing computing solutions and innovations. & Reported negative results and the detectability ceiling openly, kept IBM credentials out of the repository, traced every number to a result file, and acknowledged all prior work and libraries.\\ \hline
+4.3 & Evaluate computational engineering solutions considering environmental, societal, and economic contexts. & Evaluated the reduction in device time and energy from avoiding reference runs and false-failure re-runs, and the benefit of auditable verdicts for reproducible quantum research (Section 6.2).\\ \hline
+5.1 & Participate in the development and selection of ideas to meet established objective and goals. & Generated and compared alternative anchors (heuristic, derived, robust, layout-aware, calibrated) and selected the calibrated survival anchor on the evidence; rejected the layout-aware probe after a paired test.\\ \hline
+5.2 & Able to plan, share and execute task responsibilities to function effectively by creating collaborative and inclusive environment in a team. & Divided work into theory, software, evaluation and documentation roles (Table~\ref{tab:roles}), planned with a schedule (Figure~\ref{fig:gantt}) and integrated through a branch-and-review workflow.\\ \hline
+6.1 & Ability to perform experimentations and further analyze the obtained results. & Ran a controlled experiment with 100,800 scored verdicts on 210 circuits and three campaigns on two IBM processors, with seeded, paired and held-out designs.\\ \hline
+6.2 & Ability to analyze and interpret data, make necessary judgement(s) and draw conclusion(s). & Interpreted results with cluster bootstrap CIs, exact intervals, McNemar tests and Holm correction; diagnosed model bias from survival plots; drew conclusions stated with their limits (Section 5.6).\\ \hline
+7.1 & Able to explore and utilize resources to enhance self-learning. & Self-learned quantum computing, Qiskit and IBM Runtime, quantum automata theory, runtime verification and modern statistical methods from research papers and documentation beyond the curriculum.\\ \hline
+\end{longtable}}
+
+\sect{7.7 Brief Analytical Assessment}
+
+\para{What was achieved.} TempoQ meets all five approved objectives. It contributes a formal semantics that extends the QFA--LTL theory to noisy executions, a noise-adaptive oracle with a stated guarantee, a benchmark with exact ground truth, and a usable product. The calibrated survival anchor is the strongest result: no correct program fails, recall on detectable faults is 0.949, it is significantly better than standard statistical thresholds, and it equals a golden-reference oracle without needing reference runs.
+
+\para{How strong the evidence is.} The simulator evidence is strong: 210 circuits, paired designs, held-out calibration and corrected significance tests. The hardware evidence is real but limited by the 600-second budget: 24 circuits with five repetitions on two devices, scored with the derived rather than the calibrated anchor. Its intervals are correspondingly wider, and one device showed a 16.7\% false-failure rate on a single program.
+
+\para{What remains weak.} The oracle is blind to phase-only faults, the survival model is less accurate outside its fitted range (QAOA), and only three detectable faults have small effect sizes. These are not hidden: each is quantified in Chapter 5 and has a concrete remedy in Section 6.4.
+
+\para{Overall assessment.} The project progressed from a theoretical idea and a stub hardware path at mid-semester to a hardware-validated, statistically evaluated and documented framework at the end of the semester. We believe its results, and the way they were obtained, are of the standard expected of a research publication, and the paper draft for IEEE QCE is the next step.

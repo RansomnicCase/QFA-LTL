@@ -1,0 +1,269 @@
+%==============================================================
+% CHAPTER 2: REQUIREMENT ANALYSIS
+%==============================================================
+\clearpage\addtoc{4pt}{\B{2 - REQUIREMENT ANALYSIS}}
+\pghead{REQUIREMENT ANALYSIS}
+\vspace{-14pt}
+\sect{2.1 Literature Survey}
+
+The survey covers five bodies of work that TempoQ draws on: quantum finite automata and their relation to temporal logic; temporal logic and runtime monitoring; formal verification of quantum programs; testing and debugging of quantum software; and device noise characterisation together with the statistics needed to make decisions under it. Each team member surveyed one or two of these areas; their findings are collected in Table~\ref{tab:litsurvey}.
+
+\subsect{2.1.1 Related Work}
+
+\para{Quantum finite automata and LTL.} Quantum finite automata were introduced in two forms. In the measure-once model of Moore and Crutchfield \rc{moore2000} the automaton applies one unitary per input symbol and is measured once at the end; in the measure-many model of Kondacs and Watrous \rc{kondacs1997} it is measured after every symbol. Both are strictly weaker than classical finite automata under bounded error: Kondacs and Watrous showed that MM-1QFA cannot recognise all regular languages, and Ambainis and Freivalds \rc{ambainis1998} and Brodsky and Pippenger \rc{brodsky2002} characterised the languages they do recognise. Measure-once automata with bounded error recognise exactly the \emph{group languages}, those whose syntactic monoid is a group \rc{brodsky2002}, \rc{ambainis2006}. Bhatia and Kumar \rc{bhatia2020} connected this hierarchy to temporal logic. Using the classical equivalences between LTL-definable, star-free and counter-free languages, they show that the languages recognised by MO-1QFA are, in general, not LTL-definable and vice versa (their Theorem 3), and they give a Latvian QFA that recognises the LTL language of $\mathbf{F}a$ with one-sided error (Theorem 6). Their earlier survey \rc{bhatia2019survey} lists practical verification as an open direction. TempoQ is built on this result: it explains why our monitor must be a classical counter-free DFA and why the quantum device belongs on the producing side of the word.
+
+\para{Temporal logic and runtime verification.} Pnueli \rc{pnueli1977} introduced temporal logic for reasoning about programs, and Sistla and Clarke \rc{sistla1985} established the complexity of its satisfiability and model-checking problems. For runtime monitoring, the trace is finite; De Giacomo and Vardi \rc{degiacomo2013} gave the standard finite-trace semantics LTL$_f$, and Bauer, Leucker and Schallhart \rc{bauer2011} showed how to build monitors for LTL over finite prefixes with three-valued verdicts. These works assume that each position of the trace is a Boolean valuation. In TempoQ a position is a window of quantum shots whose truth value is itself a statistical decision, so the monitor must be paired with a decision rule that controls error.
+
+\para{Formal verification of quantum programs.} Ying and Feng \rc{ying2021} develop model checking for quantum systems, Feng, Yu and Ying \rc{feng2013} model-check quantum Markov chains, and Gay, Nagarajan and Papanikolaou \rc{gay2008} built QMC for stabiliser protocols. Ying's quantum Floyd--Hoare logic \rc{ying2011} and its mechanisation by Liu et al. \rc{liu2019} prove correctness of algorithms such as Grover's search. Guan et al. \rc{guan2019} apply model checking to physical quantum systems. On the circuit level, Burgholzer and Wille \rc{burgholzer2021} check whether two circuits implement the same unitary using decision diagrams and simulation. All of these reason about ideal semantics, and their cost grows with the state space. None of them decides whether a particular noisy execution was acceptable.
+
+\para{Testing and debugging quantum software.} Huang and Martonosi \rc{huang2019} introduced statistical assertions, chi-square tests on measured distributions at breakpoints, and found bugs in published quantum programs. Li et al. \rc{li2020proq} proposed projection-based runtime assertions that check a predicate without fully collapsing the state. Honarvar, Mousavi and Nagarajan \rc{honarvar2020} brought property-based testing to Q\#, and QuCheck \rc{pontolillo2025} extends it to Qiskit with mutation analysis. MorphQ \rc{paltenghi2023} uses metamorphic relations to find bugs in the Qiskit platform itself. Mutation tools Muskit \rc{mendiluze2021} and QMutPy \rc{fortunato2022} generate faulty variants of quantum programs, Bugs4Q \rc{zhao2021bugs4q} collects real bugs, and Ali et al. \rc{ali2021} define input and output coverage criteria. Miranskyy et al. \rc{miranskyy2020} and Ramalho et al. \rc{ramalho2025} set out the open problems of the area, with the test oracle and flaky statistical tests prominent among them. These tools use fixed significance levels or tolerances and do not account for the device's noise on the day of the run.
+
+\para{Noise characterisation and statistics.} Randomised benchmarking \rc{magesan2011} estimates average gate error, quantum volume \rc{cross2019} measures overall capability with random model circuits, and mirror-circuit benchmarks \rc{proctor2022} measure the capability of a device on structured programs. Murali et al. \rc{murali2019} show that error rates vary across qubits and days and exploit this in noise-adaptive mapping, and Tannu and Qureshi \rc{tannu2019} show that readout errors are state dependent. Error mitigation \rc{kandala2019} corrects expectation values but does not provide a pass/fail decision. On the statistics side, Wilson's score interval \rc{wilson1927} and Clopper--Pearson exact intervals \rc{clopper1934} bound binomial proportions, Hoeffding's inequality \rc{hoeffding1963} bounds deviations of averages, McNemar's test \rc{mcnemar1947} compares paired classifiers, and Holm's procedure \rc{holm1979} controls the family-wise error across several comparisons. TempoQ uses all of these.
+
+\para{Benchmark algorithms.} The benchmark programs are standard: Grover search \rc{grover1996}, Bernstein--Vazirani \rc{bernstein1997}, Deutsch--Jozsa \rc{deutsch1992}, GHZ state preparation, the quantum Fourier transform and phase estimation \rc{nielsen2010}, QAOA \rc{farhi2014} and a reversible adder.
+
+\needspace{8\baselineskip}
+\tabcap{tab:litsurvey}{Literature survey by team member}
+{\fontsize{9}{10.5}\selectfont\renewcommand{\arraystretch}{1.12}\setlength{\tabcolsep}{3pt}
+\begin{longtable}{|C{16pt}|C{44pt}|L{38pt}|L{92pt}|L{58pt}|L{92pt}|L{50pt}|}
+\hline
+\B{S. No.} & \B{Roll Number} & \B{Name} & \B{Paper Title} & \B{Tools/ Technology} & \B{Findings} & \B{Citation}\\ \hline
+\endhead
+1 & 102303489 & Yash Agnihotri & On relation between linear temporal logic and quantum finite automata & MO-1QFA, MM-1QFA, Latvian QFA; star-free languages & LTL-definable = star-free = counter-free; MO-1QFA languages are not LTL-definable in general; Latvian QFA recognises $\mathbf{F}a$ & Bhatia and Kumar \rc{bhatia2020}\\ \hline
+2 & & & Quantum automata and quantum grammars & Measure-once QFA, unitary transition matrices & Defines MO-1QFA; recognised languages have group-like structure & Moore and Crutchfield \rc{moore2000}\\ \hline
+3 & & & On the power of quantum finite state automata & Measure-many QFA & MM-1QFA with bounded error cannot recognise all regular languages & Kondacs and Watrous \rc{kondacs1997}\\ \hline
+4 & & & 1-way quantum finite automata: strengths, weaknesses and generalizations & Probabilistic vs quantum automata, state complexity & QFA can be exponentially smaller than DFA for some languages but weaker for others & Ambainis and Freivalds \rc{ambainis1998}\\ \hline
+5 & & & Characterizations of 1-way quantum finite automata & Syntactic monoids, group languages & Bounded-error MO-1QFA recognise exactly group languages & Brodsky and Pippenger \rc{brodsky2002}\\ \hline
+6 & & & Quantum finite automata: survey, status and research directions & Survey of QFA models & Catalogues QFA variants and names applications in verification as open work & Bhatia and Kumar \rc{bhatia2019survey}\\ \hline
+7 & 102303898 & Chirag Bagga & MorphQ: metamorphic testing of the Qiskit quantum computing platform & Qiskit, metamorphic relations, program generation & Found 13 bugs in Qiskit; oracle problem avoided by relations, not thresholds & Paltenghi and Pradel \rc{paltenghi2023}\\ \hline
+8 & & & Property-based testing of quantum programs in Q\# & Q\#, property-based testing, statistical tests & Properties on measured outputs automate test generation; fixed significance levels & Honarvar \textit{et. al.} \rc{honarvar2020}\\ \hline
+9 & & & QuCheck: a property-based testing framework for quantum programs in Qiskit & Qiskit, repeated shots, mutation analysis & Property-based tests detect most mutants but need many shots; noise not modelled & Pontolillo \textit{et. al.} \rc{pontolillo2025}\\ \hline
+10 & & & Muskit: a mutation analysis tool for quantum software testing & Qiskit, mutation operators & Gate add, delete and replace operators produce realistic faults & Mendiluze \textit{et. al.} \rc{mendiluze2021}\\ \hline
+11 & & & QMutPy: a mutation testing tool for quantum algorithms and applications in Qiskit & Python, Qiskit, mutation testing & Quantum-specific mutation operators; many mutants survive existing test suites & Fortunato \textit{et. al.} \rc{fortunato2022}\\ \hline
+12 & & & Advanced equivalence checking for quantum circuits & Decision diagrams, simulation, ZX-calculus & Exact equivalence of ideal circuits at scale; no notion of noisy run & Burgholzer and Wille \rc{burgholzer2021}\\ \hline
+13 & 102303488 & Akshat Aggarwal & Validating quantum computers using randomized model circuits & Quantum volume, IBM devices & Single-number device capability; varies across devices and time & Cross \textit{et. al.} \rc{cross2019}\\ \hline
+14 & & & Noise-adaptive compiler mappings for NISQ computers & Calibration data, SMT-based mapping & Error rates vary by qubit and day; using daily calibration improves success & Murali \textit{et. al.} \rc{murali2019}\\ \hline
+15 & & & Mitigating measurement errors in quantum computers by exploiting state-dependent bias & Readout characterisation, IBM devices & Readout error depends on the measured state; biases toward 0 & Tannu and Qureshi \rc{tannu2019}\\ \hline
+16 & & & Measuring the capabilities of quantum computers & Mirror circuits, volumetric benchmarks & Structured-program success differs from random-circuit metrics & Proctor \textit{et. al.} \rc{proctor2022}\\ \hline
+17 & & & Statistical assertions for validating patterns and finding bugs in quantum programs & Chi-square tests, Scaffold, breakpoints & Statistical assertions catch real bugs; fixed significance, noise-free setting & Huang and Martonosi \rc{huang2019}\\ \hline
+18 & & & Projection-based runtime assertions for testing and debugging quantum programs & Projective measurement, Qiskit & Assertions as projections check predicates with little disturbance; needs extra circuitry & Li \textit{et. al.} \rc{li2020proq}\\ \hline
+19 & 102303797 & Gursimar Singh & Model Checking Quantum Systems: Principles and Algorithms & Quantum Markov chains, temporal logic & Rigorous model checking of ideal quantum systems; exponential state space & Ying and Feng \rc{ying2021}\\ \hline
+20 & & & Formal verification of quantum algorithms using quantum Hoare logic & Isabelle/HOL, quantum Hoare logic & Machine-checked proofs of Grover and QPE; proofs, not runs & Liu \textit{et. al.} \rc{liu2019}\\ \hline
+21 & & & QMC: a model checker for quantum systems & Stabiliser formalism, model checking & Checks quantum protocols in the stabiliser fragment & Gay \textit{et. al.} \rc{gay2008}\\ \hline
+22 & & & The temporal logic of programs & Linear temporal logic & Foundations of $\mathbf{F}$ and $\mathbf{G}$ for program properties & Pnueli \rc{pnueli1977}\\ \hline
+23 & & & Runtime verification for LTL and TLTL & Monitor synthesis, three-valued semantics & Monitors for finite prefixes of infinite traces & Bauer \textit{et. al.} \rc{bauer2011}\\ \hline
+24 & & & Testing and debugging quantum programs: the road to 2030 & Systematic roadmap & Oracle problem and flaky statistical tests remain open & Ramalho \textit{et. al.} \rc{ramalho2025}\\ \hline
+\end{longtable}}
+
+\subsect{2.1.2 Research Gaps of Existing Literature}
+
+The survey confirms the six gaps stated in Section 1.3 and refines them.
+\begin{enumerate}[leftmargin=2em,itemsep=2pt,topsep=2pt]
+\item \textbf{Theory without execution (G1, G3).} The QFA--LTL relation \rc{bhatia2020} and quantum model checking \rc{ying2021} are stated for ideal machines. What a temporal verdict means on a noisy device, and with what error, is not addressed.
+\item \textbf{Oracles without noise (G2).} Statistical assertions \rc{huang2019} and property-based tests \rc{honarvar2020}, \rc{pontolillo2025} test hypotheses at a fixed level against ideal expectations. On real hardware they either fail correct programs or must be loosened by hand.
+\item \textbf{Equivalence without execution (G4).} QCEC \rc{burgholzer2021} is the right tool for ``are these circuits the same?'' but not for ``did this run meet its specification?''.
+\item \textbf{Mutation scores without ceilings (G5).} Mutation tools \rc{mendiluze2021}, \rc{fortunato2022} generate faults but do not report which mutants are undetectable by the observable, so a low score may reflect the observable rather than the oracle.
+\item \textbf{Evaluation without statistics (G6).} Most evaluations use few circuits and treat repeated seeds as independent \rc{ramalho2025}. With six correct programs, for example, the exact 95\% upper bound on a measured false-failure rate of zero is 46\%, which is too wide to support any claim.
+\end{enumerate}
+
+\subsect{2.1.3 Detailed Problem Analysis}
+
+The survey shows that the difficulty is not a missing technique but a missing combination. A useful verdict on a NISQ run must account for four things at once.
+
+\para{The requirement.} What should the program do? This must be stated formally so that the verdict is not a matter of opinion. LTL supplies the language, but its classical semantics assumes Boolean observations.
+
+\para{The observable.} What can be measured? A circuit's measured distribution is the only thing an oracle sees. Faults that leave the distribution unchanged are invisible no matter how good the threshold is; analysing the benchmark with the exact statevector shows that 30 of 163 realistic faults (18\%) are of this kind.
+
+\para{The noise.} How much does the device distort the distribution today? On the same afternoon, two IBM processors had Bell losses of 0.027 and 0.056. A deep circuit with 37 compiled two-qubit gates keeps only about 72\% of its ideal target mass on FakeBrisbane, while a shallow one keeps 97\% (Figure~\ref{fig:survival}).
+
+\para{The sampling.} How sure can we be from $N$ shots? With 1024 shots the 95\% Wilson half-width at $q=0.8$ is about 0.025, which is comparable to the noise effect for shallow circuits and must be included.
+
+A threshold that ignores noise fails correct deep circuits; one that ignores sampling fails correct shallow circuits by chance; one that ignores the requirement has nothing to compare against; and an evaluation that ignores the observable over-states what was missed. TempoQ is designed around this intersection, and Figure~\ref{fig:problem} summarises it.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[font=\small, box/.style={draw, rounded corners=3pt, minimum width=3.4cm, minimum height=1.05cm, align=center, fill=#1}, box/.default=white]
+\node[box=blue!6] (req) at (-3.6,1.6) {\textbf{Requirement}\\LTL property $\varphi$};
+\node[box=orange!8] (noi) at (3.6,1.6) {\textbf{Noise}\\loss $\varepsilon$, survival $f$};
+\node[box=green!6] (obs) at (-3.6,-1.6) {\textbf{Observable}\\measured counts only};
+\node[box=gray!10] (smp) at (3.6,-1.6) {\textbf{Sampling}\\$N$ shots, windows $K$};
+\node[draw, thick, circle, minimum size=2.3cm, align=center, fill=blue!3] (o) at (0,0) {\textbf{TempoQ}\\\textbf{oracle}\\PASS / FAIL};
+\foreach \n/\t in {req/{spec cut-point $t$}, noi/{anchor $q_t$}, obs/{target mass $\hat q$}, smp/{margin $m$}}
+  \draw[-{Stealth}, thick] (\n) -- node[midway, fill=white, font=\scriptsize, inner sep=1pt] {\t} (o);
+\end{tikzpicture}
+\figcap{fig:problem}{The four quantities a NISQ verdict must combine}
+\end{figure}
+
+\subsect{2.1.4 Survey of Tools and Technologies Used}
+
+Table~\ref{tab:tools} lists the tools and technologies that were evaluated and the reason each was chosen.
+
+\tabcap{tab:tools}{Survey of tools and technologies}
+{\tbl\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{88pt}|L{140pt}|L{168pt}|}
+\hline
+\B{Tool / technology} & \B{Use in TempoQ} & \B{Reason for selection (alternatives considered)}\\ \hline
+\endhead
+Python 3.12 & Implementation language & Standard language of the quantum ecosystem; rich scientific libraries (Julia and C++ considered; less tooling for IBM devices).\\ \hline
+Qiskit 2.x \rc{javadi2024} & Circuits, transpilation, fake backends & Most widely used SDK; direct access to IBM devices and calibrated noise snapshots (Cirq and PennyLane considered).\\ \hline
+Qiskit Aer & Noisy shot-based simulation & Builds noise models from IBM calibration data; seeded and fast for under 30 qubits.\\ \hline
+Qiskit IBM Runtime \rc{ibmquantum} & Real-hardware execution & SamplerV2 primitive; job batching; open-plan access to Heron processors.\\ \hline
+Lark \rc{lark} & LTL grammar and parser & Declarative EBNF grammar, LALR parsing, small footprint (ANTLR considered; heavier, Java toolchain).\\ \hline
+NumPy, SciPy & Amplitudes, statistics & Exact binomial quantiles, bootstrap, regression.\\ \hline
+Matplotlib, Pandas & Analysis and figures & Reproducible plots from result files.\\ \hline
+FastAPI \rc{fastapi}, Uvicorn & Web API and console server & Typed endpoints, automatic OpenAPI schema, asynchronous serving (Flask considered; no typing or schema).\\ \hline
+HTML, CSS, JavaScript & Landing page and console & No build step; self-hosted fonts; works offline for demonstrations.\\ \hline
+Graphviz & Automaton diagrams & Deterministic layouts for state diagrams.\\ \hline
+pytest & Automated testing & Fixtures and parametrisation; 207 tests.\\ \hline
+Docker & Packaging & One-command deployment of the console.\\ \hline
+Git, GitHub & Version control, reviews & Branch-per-change workflow with pull requests.\\ \hline
+MQT QCEC \rc{burgholzer2021} & Comparison baseline & State-of-the-art ideal equivalence checker, used to position TempoQ.\\ \hline
+\end{longtable}}
+
+\subsect{2.1.5 Summary}
+
+TempoQ builds directly on Bhatia and Kumar's characterisation of LTL and QFA \rc{bhatia2020}: we adopt their finite-trace semantics and bounded-error acceptance, and we use their negative result, that measure-once QFA cannot monitor even $\mathbf{F}\pi$, to justify a classical counter-free monitor fed by a quantum source. From runtime verification \rc{bauer2011}, \rc{degiacomo2013} we take monitor synthesis; from statistical assertions and property-based testing \rc{huang2019}, \rc{honarvar2020} we take the idea of testing measured frequencies; and from device characterisation \rc{cross2019}, \rc{murali2019} the observation that noise must be measured, not assumed.
+
+TempoQ differs from all of these in three ways. First, its threshold is \emph{derived per run} from a calibration probe and the circuit's structure, rather than fixed, and it never needs reference runs of the circuit under test. Second, it gives a \emph{bounded-error guarantee} on false failures under a stated noise model and checks that guarantee empirically. Third, it \emph{reports its own ceiling}: every fault is labelled by whether any measurement-based oracle could see it. Unlike formal verifiers it decides on executions, not on ideal semantics; unlike equivalence checkers it needs only a specification, not a reference circuit; and unlike existing test frameworks it accounts for the device's noise on the day of the run.
+
+\sect{2.3 Software Requirements Specification}
+
+This SRS follows the structure of ISO/IEC/IEEE 29148 \rc{ieee29148} as adapted by the department template.
+
+\subsect{2.3.1 Introduction}
+
+\subsubsect{2.3.1.1 Purpose}
+This specification defines the functional and non-functional requirements of TempoQ version 1.0: the verification library, the command-line verifier, the web console and its API, the IBM hardware runner and the benchmark harness. It is the reference against which the implementation in Chapter 5 is tested.
+
+\subsubsect{2.3.1.2 Intended Audience and Reading Suggestions}
+The intended readers are the evaluation panel and mentor; quantum-software developers who want to test their circuits; researchers who want to reproduce or extend the experiments; and future contributors. Developers should read Sections 2.3.2 and 2.3.3, researchers Section 2.3.2 and Chapter 5, and evaluators the whole section.
+
+\subsubsect{2.3.1.3 Project Scope}
+TempoQ accepts a quantum circuit and a temporal property over measured probabilities, calibrates the target backend, derives a noise-adapted threshold, executes the circuit on a simulator or on IBM hardware, monitors the result and returns an explained verdict. It also generates benchmark suites with exact ground truth, evaluates threshold strategies statistically and exports standalone oracles. It does not repair circuits, mitigate errors or prove ideal equivalence.
+
+\subsect{2.3.2 Overall Description}
+
+\subsubsect{2.3.2.1 Product Perspective}
+TempoQ sits between the quantum SDK and the developer's test or CI workflow (Figure~\ref{fig:context}). Below it, Qiskit compiles circuits and Aer or IBM Runtime executes them; above it, a developer, a CI job or a researcher consumes its verdicts and reports. It is self-contained: it uses the SDK's public APIs and adds no dependency on proprietary services beyond the user's own IBM account.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.5cm, b/.style={draw, rounded corners=2pt, minimum height=0.85cm, align=center, text width=3.1cm}]
+\node[b, fill=gray!8, text width=10.8cm] (dev) {Developer / CI job / researcher};
+\node[b, fill=blue!8, below=0.55cm of dev, text width=10.8cm, minimum height=1.0cm] (tq) {\textbf{TempoQ}: CLI \ $\cdot$\ Web console + REST API \ $\cdot$\ Python library \ $\cdot$\ benchmark harness};
+\node[b, fill=orange!8, below=0.55cm of tq, xshift=-3.85cm] (qk) {Qiskit\\transpiler};
+\node[b, fill=orange!8, right=0.5cm of qk] (aer) {Qiskit Aer +\\IBM noise models};
+\node[b, fill=orange!8, right=0.5cm of aer] (rt) {Qiskit IBM Runtime\\(\texttt{ibm\_fez}, \texttt{ibm\_marrakesh})};
+\draw[-{Stealth}] (dev) -- node[right, font=\scriptsize]{circuit + LTL property} (dev |- tq.north);
+\draw[-{Stealth}] ([xshift=-2.6cm]tq.north) -- node[left, font=\scriptsize]{verdict, JSON, explanation} ++(0,0.55);
+\draw[-{Stealth}] (tq.south -| qk) -- (qk); \draw[-{Stealth}] (tq.south -| aer) -- (aer); \draw[-{Stealth}] (tq.south -| rt) -- (rt);
+\end{tikzpicture}
+\figcap{fig:context}{Product perspective: TempoQ between the quantum SDK and its users}
+\end{figure}
+
+\subsubsect{2.3.2.2 Product Features}
+Table~\ref{tab:fr} lists the functional requirements with their priority and status at the end of the semester.
+
+\tabcap{tab:fr}{Functional requirements}
+{\tbl\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{|C{34pt}|L{268pt}|C{40pt}|C{44pt}|}
+\hline
+\B{ID} & \B{Requirement} & \B{Priority} & \B{Status}\\ \hline
+\endhead
+FR-01 & Load circuits from Qiskit objects, OpenQASM 2 files and Python files that define a \texttt{QuantumCircuit}. & Must & Done\\ \hline
+FR-02 & Parse properties \texttt{F}, \texttt{G}, \texttt{F<=k}, \texttt{G<=k} over sums of basis-state probabilities with $>,\ge,<,\le$. & Must & Done\\ \hline
+FR-03 & Build a monitor automaton with explicit accepting and violating states for each property. & Must & Done\\ \hline
+FR-04 & Compute the exact ideal target mass of the circuit, decomposing unsupported gates and rejecting non-unitary operations. & Must & Done\\ \hline
+FR-05 & Run a Bell-state calibration probe on the selected backend (device pair or circuit layout) and report $\varepsilon$. & Must & Done\\ \hline
+FR-06 & Derive thresholds with the derived, robust, spec cut-point and calibrated survival strategies; provide fixed, Wilson, Hoeffding, golden-reference and no-calibration baselines. & Must & Done\\ \hline
+FR-07 & Execute on Aer with FakeBrisbane / FakeSherbrooke noise and on IBM hardware via Qiskit Runtime, with seeds. & Must & Done\\ \hline
+FR-08 & Evaluate the property over windows of shots and return PASS or FAIL with the comparison direction taken from the property. & Must & Done\\ \hline
+FR-09 & Produce a JSON report and a plain-language explanation of every verdict, including the shots needed to flip it. & Must & Done\\ \hline
+FR-10 & Offer a web console with preset, custom and own-circuit modes, guided demos, run history and report export. & Should & Done\\ \hline
+FR-11 & Generate benchmark suites with exact ground truth (correct, detectable, invisible, equivalent). & Must & Done\\ \hline
+FR-12 & Evaluate strategies with cluster bootstrap CIs, exact CIs, McNemar tests and Holm correction. & Must & Done\\ \hline
+FR-13 & Export standalone Python oracles that embed the threshold and the comparison. & Should & Done\\ \hline
+FR-14 & Inject controlled Pauli noise into a circuit for demonstrations, without modifying the user's circuit. & Could & Done\\ \hline
+FR-15 & Phase-sensitive observables (rotated-basis or mirror checks). & Could & Future\\ \hline
+\end{longtable}}
+
+\subsect{2.3.3 External Interface Requirements}
+
+\subsubsect{2.3.3.1 User Interfaces}
+\textbf{Command line.} \texttt{verify.py --circuit <file> --spec "<property>" [--metric probability|parity|expectation] [--backend fake\_brisbane] [--shots 1024] [--reference <file>] [--anchor derived|legacy] [--noise p] [--seed n] [--output report.json]} prints the probe loss, threshold, measured value and verdict, and writes the JSON report. \textbf{Web console.} A browser page at \texttt{/app} with a circuit selector, three modes (Preset, Custom, Your circuit), a shot-budget selector, a noise-model selector, an injected-noise slider and a \emph{Run verification} button; results appear on an anchor gauge, a circuit trace, a shot distribution, a ``Why it passed/failed'' panel and a history list. A landing page at \texttt{/} introduces the product. Section 5.3.4 shows screenshots.
+
+\subsubsect{2.3.3.2 Hardware Interfaces}
+No special hardware is needed for simulation; a laptop with 4 cores and 8 GB of memory runs the full benchmark in about 45 minutes. For real-device runs TempoQ connects to IBM Quantum processors through Qiskit Runtime over HTTPS. The experiments used two IBM Heron r2 processors with 156 qubits and native CZ gates, \texttt{ibm\_marrakesh} and \texttt{ibm\_fez}.
+
+\subsubsect{2.3.3.3 Software Interfaces}
+TempoQ uses Qiskit's \texttt{QuantumCircuit} and \texttt{transpile}, Aer's \texttt{AerSimulator}, the fake-backend provider, and IBM Runtime's \texttt{QiskitRuntimeService} and \texttt{SamplerV2}. The web console talks to the server through a JSON REST API with an automatic OpenAPI schema at \texttt{/docs}: \texttt{POST /api/verify} (run a verification), \texttt{GET /api/v1/catalog} (preset circuits and demo scenarios), \texttt{POST /api/v1/circuits/inspect} (validate pasted OpenQASM), \texttt{POST /api/v1/runs} (run, explain and store), \texttt{GET /api/v1/runs} (history), \texttt{GET /api/v1/runs/\{id\}/export} and \texttt{GET /api/v1/runs/export.csv} (exports) and \texttt{GET /api/v1/health}. Reports and benchmark records are JSON and JSON Lines.
+
+\subsect{2.3.4 Other Non-functional Requirements}
+
+\subsubsect{2.3.4.1 Performance Requirements}
+A single simulated verification of a benchmark circuit with 1024 shots, including the probe, must complete within 10 seconds on a laptop (measured: about 2--5 s). The exact compiler must handle up to 16 qubits and fail explicitly beyond that. The full 210-circuit benchmark must run unattended and be resumable from its records.
+
+\subsubsect{2.3.4.2 Safety Requirements}
+A parse error, an unsupported gate, a failed job or an unreachable backend must never produce PASS; each must produce an explicit error. Reports must state whether a result came from a simulator, a noise model or a real device. Demonstration noise injection must operate on a copy of the circuit.
+
+\subsubsect{2.3.4.3 Security Requirements}
+IBM credentials must stay in the user's local Qiskit configuration and must never be written to the repository, logs or reports. The web API accepts circuits only as presets or pasted OpenQASM, never as executable Python, and accepts no hardware credentials; it must be placed behind authentication, request-size limits and restricted CORS before any public deployment.
+
+\tabcap{tab:nfr}{Non-functional requirements and how they are verified}
+{\tbl\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{|C{40pt}|L{68pt}|L{160pt}|L{120pt}|}
+\hline
+\B{ID} & \B{Category} & \B{Requirement} & \B{Verification}\\ \hline
+\endhead
+NFR-1 & Performance & One simulated run in under 10 s & Timed in the console (``Took'' field)\\ \hline
+NFR-2 & Scalability & Exact compiler fails clearly above 16 qubits & Unit test\\ \hline
+NFR-3 & Reproducibility & Seeds for transpiler, simulator and Python & Same verdict on re-run; seeded demos\\ \hline
+NFR-4 & Correctness & Compiler agrees with Qiskit statevector & 60 random circuits, max error $8.9\times10^{-16}$\\ \hline
+NFR-5 & Safety & No PASS on any error path & Unit tests on error paths\\ \hline
+NFR-6 & Security & No secrets in repository or reports & Code review; \texttt{.gitignore}\\ \hline
+NFR-7 & Usability & Verdict understandable without reading code & Explanation panel; user feedback at demos\\ \hline
+NFR-8 & Portability & Runs on Linux and macOS; Docker image & CI-style test run on Linux; demo on macOS\\ \hline
+\end{longtable}}
+
+\sect{2.4 Cost Analysis}
+
+TempoQ was built almost entirely with open-source software and free cloud tiers. Table~\ref{tab:cost} gives the cost of the project as built and an estimate of what a commercial equivalent would cost.
+
+\tabcap{tab:cost}{Cost analysis}
+{\tbl\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{125pt}|L{80pt}|L{192pt}|}
+\hline
+\B{Item} & \B{Cost incurred} & \B{Remarks}\\ \hline
+\endhead
+Software (Python, Qiskit, Aer, Lark, FastAPI, NumPy, SciPy, Matplotlib, pytest, Docker) & Rs. 0 & Open-source licences (Apache 2.0, MIT, BSD).\\ \hline
+Development machines & Rs. 0 (existing) & Team members' own laptops; the 45-minute benchmark runs on 4 cores.\\ \hline
+IBM Quantum processor time & Rs. 0 & IBM Open Plan, 600 s per month; about 200 s used across three campaigns. At IBM's published pay-as-you-go rate of about US\$96 per minute, the same usage would cost roughly US\$320 (about Rs. 27,000).\\ \hline
+Source control and reviews & Rs. 0 & GitHub free tier.\\ \hline
+Hosting of the web console & Rs. 0 & Runs locally or in Docker; a small cloud VM would cost about Rs. 500--1,000 per month.\\ \hline
+Documentation & Rs. 0 & \LaTeX\ and open tools.\\ \hline
+Team effort & 4 students $\times$ 2 semesters & An estimated 1,200 person-hours in total; the dominant cost.\\ \hline
+\textbf{Total cash cost} & \textbf{Rs. 0} & \\ \hline
+\end{longtable}}
+
+The economic case for TempoQ also runs the other way. A golden-reference oracle needs reference runs of every correct circuit on the device, roughly doubling device time. TempoQ's derived anchor needs only a 4096-shot probe per run, and the calibrated anchor needs a one-off characterisation on unrelated programs. On a paid plan this difference is directly a cost saving, and avoiding false failures avoids paid re-runs.
+
+\sect{2.5 Risk Analysis}
+
+Table~\ref{tab:risk} lists the main risks identified at the start of the project, how likely and severe each was judged to be, the mitigation adopted and the outcome by the end of the semester.
+
+\tabcap{tab:risk}{Risk analysis}
+{\fontsize{9.5}{11}\selectfont\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{|C{18pt}|L{74pt}|C{34pt}|C{34pt}|L{118pt}|L{98pt}|}
+\hline
+\B{ID} & \B{Risk} & \B{Prob.} & \B{Impact} & \B{Mitigation} & \B{Outcome}\\ \hline
+\endhead
+R1 & Real-hardware access delayed or quota exhausted & High & High & Develop on fake backends; dry-run mode; budget every campaign & Hardware runs done on two devices within 600 s quota\\ \hline
+R2 & Probe does not represent the circuit's noise & Medium & High & Compare probe modes; fit per-gate model on other circuits & Layout probe tested and rejected; calibrated anchor adopted\\ \hline
+R3 & Benchmark too small for significant results & High & High & Grow suite with seeded mutation operators and exact labels & 210 circuits; significant wins after Holm correction\\ \hline
+R4 & Faults invisible to measurement & High & Medium & Label by exact TVD; report recall on detectable subset & 30/163 invisible; reported separately\\ \hline
+R5 & Statistical flakiness of verdicts & Medium & High & Seeds; circuit-level CIs; Bonferroni windows & FF bounded; flaky circuits identified\\ \hline
+R6 & Compiler state-space explosion & Medium & Medium & 16-qubit cap; support truncation with tracked error & No benchmark circuit exceeded the cap\\ \hline
+R7 & Credentials leaked & Low & High & Credentials stored only by Qiskit on the user's machine & No secret ever committed\\ \hline
+R8 & Report claims drift from code & Medium & High & Treat code and result files as the source of truth; review numbers & All numbers traced to result files\\ \hline
+R9 & Team availability around exams & Medium & Medium & Parallel work streams; branch-per-change & Milestones met\\ \hline
+\end{longtable}}
