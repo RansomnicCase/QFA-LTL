@@ -10,7 +10,8 @@ Each contribution below states exactly what is claimed and where the evidence li
 ## C2. LTL as the authoritative specification for measured behavior
 - The spec is parsed and enforced end-to-end: predicate basis states → metric targets; comparison operator → verdict direction; threshold → semantics. Multi-basis predicates `prob(|a>)+prob(|b>) ⋈ t` supported.
 - Evidence: `src/qfa_verify/ltl/parser.py` (grammar), `engine.verify()` target/direction derivation, `benchmarks.py` suite specs.
-- Honest caveat: the orchestrator suite path still uses learned targets rather than parsed specs for metric selection — unify in Phase 1.
+- Spec-driven evaluation path: `src/qfa_verify/experiments/spec_eval.py` / `run_spec_eval.py` take targets, comparison, threshold and temporal operator from the parsed spec; no target is learned from noisy runs. `tests/test_spec_consistency.py` checks on the ideal statevector that every correct circuit satisfies its spec and every visible fault violates it.
+- Caveat: the legacy orchestrator path (`run_full_suite`) still learns targets from noisy runs and should not be used for paper numbers.
 
 ## C3. Windowed Bernoulli semantics for temporal monitoring
 - F/G/F≤k/G≤k properties are evaluated over measurement traces as windowed empirical fractions vs the spec threshold, honoring the comparison operator; G-family requires acceptance at trace end; violating states are explicit in the automata.
@@ -23,11 +24,13 @@ Each contribution below states exactly what is claimed and where the evidence li
 - Honest caveat: the truncation bound is tracked but not yet stated as a theorem; support-cap behavior at scale (>16 qubits) needs the Phase 2 analysis.
 
 ## C5. Fault-detectability frontier for measurement-based verification
-- Empirically characterized which fault classes are detectable from measurement statistics: all six algorithm classes achieve 100% alarm precision; 20/90 injected faults are missed, and every missed fault is measurement-invisible by construction:
-  - QFT `wrong_phase` and `missing_swap`: preserve the uniform magnitude spectrum.
-  - GHZ `missing_cnot`, `wrong_entanglement`, `decoherence` (idle): preserve the parity distribution.
-- Evidence: `outputs/experiments/fake_brisbane_20260816_173410.json` (seed 42, 120 tests), `outputs/plots/fig1_confusion_matrix.png`, `fig2_pass_rates.png`, `fig3_sensitivity.png`, `analysis/sensitivity.py` operating point: recall 0.778, precision 1.000, false-failure 0.000.
-- This is framed as a contribution (characterization + taxonomy), not a failure: it defines the space where phase-sensitive verification (rotated bases, entanglement witnesses) is needed. **[pending]** formal characterization of the invisible class in terms of distribution-preserving unitaries.
+- For every injected fault, the total-variation distance (TVD) between its ideal output distribution and the correct circuit's bounds what any computational-basis measurement oracle can detect. 4 of 18 faults have TVD = 0 and are undetectable at any shot count, so recall is capped at 14/18 = 0.778:
+  - QFT `wrong_phase` and `missing_swap` (input |0000> gives a uniform spectrum either way).
+  - GHZ `wrong_entanglement` (chain vs star CNOTs prepare the same state) and `decoherence` (idle gates are the identity on the ideal state).
+  - Correction to the earlier draft: GHZ `missing_cnot` is NOT invisible (TVD 0.5; half the mass leaves |000000>,|111111>), and every spec-level verdict now catches it.
+- Evidence: `analysis/detectability.py` -> `outputs/detectability.json`; `tests/test_spec_consistency.py` asserts the declared invisible set equals the TVD-0 set.
+- Recall must be reported twice: on all 18 faults and on the 14 detectable ones.
+- **[pending]** formal statement: a fault U' is undetectable by any measurement-statistics oracle iff |<b|U'|0>|^2 = |<b|U|0>|^2 for every measured outcome b.
 
 ## C6. Reproducible seeded benchmark infrastructure
 - Seeded end-to-end (Aer `seed_simulator`, Python/numpy seeds), per-entry thresholds persisted in result JSONs, per-algorithm confusion report printed by the suite runner, honest sensitivity analysis with standard detection metrics.

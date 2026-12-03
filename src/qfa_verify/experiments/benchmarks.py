@@ -87,7 +87,9 @@ class BenchmarkSuite:
     def bernstein_vazirani_5q(secret: str = "10101", bug_type: Optional[str] = None) -> QuantumCircuit:
         """Bernstein-Vazirani for secret string '10101'"""
         n = 5
-        qc = QuantumCircuit(n, n)
+        # n-1 classical bits: the ancilla (qubit n-1) is never measured, so a
+        # fifth classical bit would always read 0 and pad every outcome.
+        qc = QuantumCircuit(n, n - 1)
         if bug_type != 'missing_hadamard':
             qc.h(n-1)
             qc.z(n-1)

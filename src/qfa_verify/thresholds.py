@@ -211,6 +211,20 @@ def depolarized_fidelity(circuit, noise_estimate: float) -> float:
     return (1.0 - eps) ** volume
 
 
+def probe_fidelity(n_2q: int, n_bits: int, gate_error: float, readout_error: float) -> float:
+    """Survival fraction from a differential probe: f = (1-e_g)^{#2q} * (1-r)^{n_bits}.
+
+    Unlike depolarized_fidelity, the probe loss is NOT treated as a per-gate
+    error. A single Bell probe's loss bundles one 2q gate with two readouts;
+    on IBM devices readout dominates, so (1-eps)^V with eps = Bell loss is far
+    too pessimistic and makes '>' cut-points too lenient. The differential
+    probe (1 vs 3 CNOTs) separates the two: see SpecDrivenEvaluator.probe.
+    """
+    e_g = min(0.999, max(0.0, gate_error))
+    r = min(0.999, max(0.0, readout_error))
+    return (1.0 - e_g) ** n_2q * (1.0 - r) ** n_bits
+
+
 def noise_adapted_cutpoint(spec_threshold: float, comparison: str, fidelity: float,
                            n_targets: int, n_bits: int, n_shots: int,
                            z: float = 1.645) -> float:
