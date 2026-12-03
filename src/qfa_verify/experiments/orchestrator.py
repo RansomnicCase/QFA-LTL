@@ -36,7 +36,12 @@ class SafetyOrchestrator:
         #   'device' - original anchor: one Bell probe on the chip's first
         #              coupled pair, V counted on the logical circuit
         # The Aer simulator path keeps its original [0, 1] probe.
-        self.probe_mode = probe_mode or ('layout' if use_ibm else 'device')
+        # Default stays 'device': on ibm_marrakesh and ibm_fez (5 reps, Dec 3
+        # 2026) 'layout' lowered recall from 77.8% to ~67% with no gain in
+        # false failures. The Bell-probe loss bundles two readouts with one
+        # CZ, so charging it per executed 2q gate over-discounts deep routed
+        # circuits (QAOA threshold 0.72 -> 0.17). Kept as an opt-in for study.
+        self.probe_mode = probe_mode or 'device'
         if self.probe_mode not in ('layout', 'device'):
             raise ValueError("probe_mode must be 'layout' or 'device'")
         self.probe_report: Dict = {}

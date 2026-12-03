@@ -92,10 +92,17 @@ def test_executed_volume_counts_isa_two_qubit_gates():
     from qiskit import QuantumCircuit
     from src.qfa_verify.experiments.orchestrator import SafetyOrchestrator
     from src.qfa_verify.thresholds import count_2q_gates
-    o = SafetyOrchestrator(backend="fake_brisbane", use_ibm=True, ibm_local_testing=True)
+    o = SafetyOrchestrator(backend="fake_brisbane", use_ibm=True, ibm_local_testing=True,
+                           probe_mode="layout")
     o.runner.last_circuit_stats = {"ghz_correct": {"ops": {"ecr": 14, "rz": 3}, "two_q_edges": []}}
     logical = QuantumCircuit(6)
     v = o._executed_volume_circuit("ghz", logical)
     assert count_2q_gates(v) == 14 and v.num_qubits == 6
     o.probe_mode = "device"
     assert o._executed_volume_circuit("ghz", logical) is None
+
+
+def test_default_probe_mode_is_device():
+    from src.qfa_verify.experiments.orchestrator import SafetyOrchestrator
+    o = SafetyOrchestrator(backend="fake_brisbane", use_ibm=True, ibm_local_testing=True)
+    assert o.probe_mode == "device"

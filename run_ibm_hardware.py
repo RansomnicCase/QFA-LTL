@@ -27,7 +27,7 @@ def main():
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--token", default=None)
     p.add_argument("--instance", default=None, help="IBM Cloud instance CRN")
-    p.add_argument("--probe", choices=["layout", "device"], default="layout",
+    p.add_argument("--probe", choices=["layout", "device"], default="device",
                    help="ZKC probe placement: each circuit's own qubit pairs (layout) "
                         "or one pair of the chip (device)")
     p.add_argument("--no-compare", action="store_true",
@@ -56,7 +56,9 @@ def main():
         other = "device" if args.probe == "layout" else "layout"
         import json
         evals = orch.evaluate_last_run(other)
-        out = Path("outputs/experiments") / f"{backend}_{args.strategy}_rescored_{other}.json"
+        from datetime import datetime
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        out = Path("outputs/experiments") / f"{backend}_{args.strategy}_{stamp}_rescored_{other}.json"
         out.write_text(json.dumps({"probe_report": orch._probe_report_json({}), "results": evals},
                                   indent=2, default=str))
         print(f"🧾 Re-scored ({other} probe) results saved to {out}")
