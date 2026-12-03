@@ -39,7 +39,7 @@ def _fmt_ci(est, ci, pct=False):
 
 
 TVD_BINS = [(0.0, 0.05), (0.05, 0.2), (0.2, 0.5), (0.5, 1.0 + 1e-9)]
-HEADLINE = ("derived", "derived_diff", "golden_pi", "wilson", "fixed")
+HEADLINE = ("derived", "calibrated", "derived_t", "golden_pi", "wilson")
 
 
 def subsets(spec):
@@ -120,7 +120,7 @@ def summarise(records, spec, shots_list, B, conf):
             block["by_family"][strat] = fam_rows
         # paired comparisons: each of our strategies vs every other strategy
         block["paired"] = {}
-        for ours in ("derived", "derived_diff"):
+        for ours in ("derived", "calibrated"):
             comps, pvals = {}, {}
             a = tables[("all", ours)]
             for strat in STRATEGIES:
@@ -220,11 +220,11 @@ def write_report(path, summary, spec, cfg, eps_test):
                          f"{m['p_value']:.3g} ({m['p_holm']:.3g}) | "
                          f"{_fmt_ci(bd['recall']['estimate'], bd['recall']['ci'])} | "
                          f"{_fmt_ci(bd['false_failure_rate']['estimate'], bd['false_failure_rate']['ci'])} |")
-        L.append("\n### Per-circuit fail rate (derived / derived_diff)\n")
-        L.append("| Circuit | Class | Mutation | TVD | derived fail rate | derived_diff fail rate |")
+        L.append("\n### Per-circuit fail rate (derived / calibrated)\n")
+        L.append("| Circuit | Class | Mutation | TVD | derived fail rate | calibrated fail rate |")
         L.append("|---|---|---|---|---|---|")
         pa = block["all"]["derived"]["per_circuit_fail_rate"]
-        pb_ = block["all"]["derived_diff"]["per_circuit_fail_rate"]
+        pb_ = block["all"]["calibrated"]["per_circuit_fail_rate"]
         for name in sorted(pa):
             L.append(f"| {name} | {spec[name].get('mutant_class', '')} | {spec[name].get('mutation') or ''} | "
                      f"{spec[name]['tvd_from_correct']:.3f} | {pa[name]['rate']:.3f} | {pb_[name]['rate']:.3f} |")
