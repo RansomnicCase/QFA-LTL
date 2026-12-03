@@ -29,6 +29,17 @@ def _load_fake_backend(name: str):
     return {"fake_brisbane": FakeBrisbane, "fake_sherbrooke": FakeSherbrooke}[name]()
 
 
+def _library_versions() -> Dict[str, str]:
+    from importlib.metadata import version, PackageNotFoundError
+    out = {}
+    for pkg in ("qiskit", "qiskit-ibm-runtime", "qiskit-aer"):
+        try:
+            out[pkg] = version(pkg)
+        except PackageNotFoundError:
+            pass
+    return out
+
+
 class IBMRunner:
     """Runs benchmark circuits on real IBM Quantum hardware via SamplerV2.
 
@@ -136,12 +147,91 @@ class IBMRunner:
             submitted.append((job, chunk))
             print(f"📤 Submitted job {job.job_id()} to {resolved_name} ({len(pubs)} circuits x {shots} shots)")
 
-        self.last_manifest_path = self._write_manifest(resolved_name, shots, submitted)
+        circuit_stats = {name: self._circuit_stats(qc) for name, qc in isa.items()}
+        used_qubits = sorted({q for st in circuit_stats.values() for q in st["physical_qubits"]})
+        calibration = self._calibration_snapshot(backend, used_qubits, circuit_stats)
+        self.last_manifest_path = self._write_manifest(
+            resolved_name, shots, submitted,
+            extra={"reps": reps, "optimization_level": self.optimization_level,
+                   "seed": self.seed, "circuit_stats": circuit_stats,
+                   "calibration": calibration})
 
         results: List[IBMJobResult] = []
         for job, chunk in submitted:
             results.extend(self._collect_job(job, chunk, resolved_name, shots))
+        self._write_results(results)
         return results
+
+    # ------------------------------------------------------ reproducibility
+    @staticmethod
+    def _circuit_stats(isa_qc: QuantumCircuit) -> Dict:
+        """Size of the circuit as it actually runs on the device."""
+        ops = dict(isa_qc.count_ops())
+        n_2q = sum(1 for inst in isa_qc.data
+                   if inst.operation.num_qubits == 2 and inst.operation.name != "barrier")
+        layout = getattr(isa_qc, "layout", None)
+        try:
+            physical = list(layout.final_index_layout()) if layout is not None else []
+        except Exception:
+            physical = []
+        two_q_edges = sorted({tuple(isa_qc.find_bit(q).index for q in inst.qubits)
+                              for inst in isa_qc.data
+                              if inst.operation.num_qubits == 2 and inst.operation.name != "barrier"})
+        return {"depth": isa_qc.depth(), "size": isa_qc.size(), "n_2q": n_2q,
+                "logical_width": len(physical) or isa_qc.num_qubits,
+                "physical_qubits": physical, "two_q_edges": [list(e) for e in two_q_edges],
+                "ops": {k: int(v) for k, v in ops.items()}}
+
+    @staticmethod
+    def _calibration_snapshot(backend, qubits: List[int], circuit_stats: Dict) -> Dict:
+        """Device calibration at submission time, for the qubits/edges used.
+
+        Hardware drifts between calibrations, so the numbers reported next to
+        a result have to be the ones that were live when it ran.
+        """
+        snap = {"taken_at": datetime.now().isoformat(), "qubits": {}, "two_q_gates": {}}
+        try:
+            target = backend.target
+            for q in qubits:
+                entry = {}
+                try:
+                    props = backend.qubit_properties(q)
+                    entry["t1_us"] = props.t1 * 1e6 if props and props.t1 else None
+                    entry["t2_us"] = props.t2 * 1e6 if props and props.t2 else None
+                except Exception:
+                    pass
+                try:
+                    entry["readout_error"] = target["measure"][(q,)].error
+                except Exception:
+                    entry["readout_error"] = None
+                snap["qubits"][str(q)] = entry
+            edges = {tuple(e) for st in circuit_stats.values() for e in st["two_q_edges"]}
+            two_q_names = [n for n in ("ecr", "cz", "cx") if n in target.operation_names]
+            for e in sorted(edges):
+                for n in two_q_names:
+                    props = target[n].get(e)
+                    if props is not None:
+                        snap["two_q_gates"][f"{n}_{e[0]}_{e[1]}"] = props.error
+            ro = [v["readout_error"] for v in snap["qubits"].values() if v.get("readout_error") is not None]
+            g2 = [v for v in snap["two_q_gates"].values() if v is not None]
+            snap["mean_readout_error"] = sum(ro) / len(ro) if ro else None
+            snap["mean_2q_error"] = sum(g2) / len(g2) if g2 else None
+        except Exception as e:
+            snap["error"] = str(e)
+        return snap
+
+    def _write_results(self, results: List[IBMJobResult]) -> Optional[str]:
+        """Raw counts next to the manifest: the data a reviewer would ask for."""
+        if not self.last_manifest_path:
+            return None
+        path = self.last_manifest_path.replace("_jobs.json", "_counts.json")
+        try:
+            with open(path, "w") as f:
+                json.dump([asdict(r) for r in results], f, indent=2)
+            return path
+        except OSError as e:
+            print(f"⚠️ Could not write raw counts: {e}")
+            return None
 
     def collect_results(self, manifest_path: str) -> List[IBMJobResult]:
         """Fetch results for jobs recorded in a manifest (e.g. after a timeout)."""
@@ -154,6 +244,8 @@ class IBMRunner:
             job = self.service.job(entry["job_id"])
             chunk = [tuple(x) for x in entry["pubs"]]
             results.extend(self._collect_job(job, chunk, manifest["backend"], manifest["shots"]))
+        self.last_manifest_path = manifest_path
+        self._write_results(results)
         return results
 
     def _collect_job(self, job, chunk, backend_name: str, shots: int) -> List[IBMJobResult]:
@@ -176,16 +268,20 @@ class IBMRunner:
                                     timestamp=datetime.now().isoformat(), success=True))
         return out
 
-    def _write_manifest(self, backend_name: str, shots: int, submitted) -> Optional[str]:
+    def _write_manifest(self, backend_name: str, shots: int, submitted,
+                        extra: Optional[Dict] = None) -> Optional[str]:
         try:
             os.makedirs(self.manifest_dir, exist_ok=True)
             stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             path = os.path.join(self.manifest_dir, f"{backend_name}_{stamp}_jobs.json")
             with open(path, "w") as f:
-                json.dump({"backend": backend_name, "shots": shots,
-                           "local_testing": self.local_testing,
-                           "jobs": [{"job_id": job.job_id(), "pubs": [list(c) for c in chunk]}
-                                    for job, chunk in submitted]}, f, indent=2)
+                manifest = {"backend": backend_name, "shots": shots,
+                            "local_testing": self.local_testing,
+                            "qiskit_versions": _library_versions(),
+                            "jobs": [{"job_id": job.job_id(), "pubs": [list(c) for c in chunk]}
+                                     for job, chunk in submitted]}
+                manifest.update(extra or {})
+                json.dump(manifest, f, indent=2, default=str)
             return path
         except OSError as e:
             print(f"⚠️ Could not write job manifest: {e}")

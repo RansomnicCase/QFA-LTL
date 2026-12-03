@@ -41,3 +41,19 @@ def test_jobs_are_chunked(tmp_path):
 def test_zkc_probe_loss_in_range():
     eps = IBMRunner(local_testing=True, seed=7).run_zkc_probe("fake_brisbane", shots=1024)
     assert 0.001 <= eps < 0.3
+
+
+def test_manifest_records_calibration_and_stats(tmp_path):
+    import json
+    runner = IBMRunner(local_testing=True, seed=7, manifest_dir=str(tmp_path))
+    res = runner.execute_benchmark({"bell_correct": _bell()}, backend_name="fake_brisbane",
+                                   shots=64, reps=1)
+    m = json.loads(Path(runner.last_manifest_path).read_text())
+    st = m["circuit_stats"]["bell_correct"]
+    assert st["n_2q"] >= 1 and len(st["physical_qubits"]) == 2
+    cal = m["calibration"]
+    assert set(cal["qubits"]) == {str(q) for q in st["physical_qubits"]}
+    assert cal["mean_2q_error"] is not None and cal["mean_readout_error"] is not None
+    assert "qiskit" in m["qiskit_versions"]
+    counts = json.loads(Path(runner.last_manifest_path.replace("_jobs.json", "_counts.json")).read_text())
+    assert counts[0]["counts"] == res[0].counts
