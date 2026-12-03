@@ -1,0 +1,133 @@
+{
+  "faults": [
+    {
+      "fault": "grover_missing_diffusion",
+      "tvd": 0.75,
+      "spec_mass_fault": 0.25,
+      "spec_mass_correct": 1.0,
+      "spec_catches": true
+    },
+    {
+      "fault": "grover_wrong_oracle",
+      "tvd": 1.0,
+      "spec_mass_fault": 0,
+      "spec_mass_correct": 1.0,
+      "spec_catches": true
+    },
+    {
+      "fault": "grover_wrong_angle",
+      "tvd": 0.1464,
+      "spec_mass_fault": 0.8536,
+      "spec_mass_correct": 1.0,
+      "spec_catches": true
+    },
+    {
+      "fault": "bv_wrong_secret",
+      "tvd": 1.0,
+      "spec_mass_fault": 0,
+      "spec_mass_correct": 1.0,
+      "spec_catches": true
+    },
+    {
+      "fault": "bv_missing_hadamard",
+      "tvd": 0.9375,
+      "spec_mass_fault": 0.0625,
+      "spec_mass_correct": 1.0,
+      "spec_catches": true
+    },
+    {
+      "fault": "bv_wrong_cnot",
+      "tvd": 1.0,
+      "spec_mass_fault": 0,
+      "spec_mass_correct": 1.0,
+      "spec_catches": true
+    },
+    {
+      "fault": "qft_missing_swap",
+      "tvd": 0.0,
+      "spec_mass_fault": 0.0625,
+      "spec_mass_correct": 0.0625,
+      "spec_catches": false
+    },
+    {
+      "fault": "qft_wrong_phase",
+      "tvd": 0.0,
+      "spec_mass_fault": 0.0625,
+      "spec_mass_correct": 0.0625,
+      "spec_catches": false
+    },
+    {
+      "fault": "qft_missing_h",
+      "tvd": 0.5,
+      "spec_mass_fault": 0,
+      "spec_mass_correct": 0.0625,
+      "spec_catches": true
+    },
+    {
+      "fault": "ghz_missing_cnot",
+      "tvd": 0.5,
+      "spec_mass_fault": 0.5,
+      "spec_mass_correct": 1.0,
+      "spec_catches": true
+    },
+    {
+      "fault": "ghz_wrong_entanglement",
+      "tvd": 0.0,
+      "spec_mass_fault": 1.0,
+      "spec_mass_correct": 1.0,
+      "spec_catches": false
+    },
+    {
+      "fault": "ghz_decoherence",
+      "tvd": 0.0,
+      "spec_mass_fault": 1.0,
+      "spec_mass_correct": 1.0,
+      "spec_catches": false
+    },
+    {
+      "fault": "qaoa_wrong_gamma",
+      "tvd": 0.5894,
+      "spec_mass_fault": 0.395,
+      "spec_mass_correct": 0.9844,
+      "spec_catches": true
+    },
+    {
+      "fault": "qaoa_insufficient_depth",
+      "tvd": 0.5137,
+      "spec_mass_fault": 0.4707,
+      "spec_mass_correct": 0.9844,
+      "spec_catches": true
+    },
+    {
+      "fault": "qaoa_wrong_problem",
+      "tvd": 0.8081,
+      "spec_mass_fault": 0.1763,
+      "spec_mass_correct": 0.9844,
+      "spec_catches": true
+    },
+    {
+      "fault": "dj_constant_function",
+      "tvd": 1.0,
+      "spec_mass_fault": 0,
+      "spec_mass_correct": 1.0,
+      "spec_catches": true
+    },
+    {
+      "fault": "dj_wrong_measurement",
+      "tvd": 0.75,
+      "spec_mass_fault": 0.25,
+      "spec_mass_correct": 1.0,
+      "spec_catches": true
+    },
+    {
+      "fault": "dj_incomplete_oracle",
+      "tvd": 1.0,
+      "spec_mass_fault": 0,
+      "spec_mass_correct": 1.0,
+      "spec_catches": true
+    }
+  ],
+  "n_faults": 18,
+  "n_detectable": 14,
+  "recall_ceiling": 0.7777777777777778
+}

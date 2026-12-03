@@ -1,0 +1,180 @@
+% ===========================================================================
+% Formal semantics and guarantees
+% Builds on Bhatia & Kumar, "On Relation Between Linear Temporal Logic and
+% Quantum Finite Automata", J. Logic Lang. Inf. 29:109--120 (2020).
+% ===========================================================================
+\section{Formal Semantics and Guarantees}
+\label{sec:theory}
+
+Bhatia and Kumar~\cite{bhatia2020ltl} relate LTL over finite traces to the
+language classes of one-way quantum finite automata (QFA) under
+bounded-error acceptance. We adopt their finite-trace semantics and their
+notion of acceptance with an isolated cut-point, and extend it in one
+direction they leave open: what an LTL verdict means when the word is
+produced by a \emph{noisy} quantum device rather than read by an ideal one.
+
+\subsection{Specification fragment and window words}
+
+\begin{definition}[Fragment]
+Let $T\subseteq\{0,1\}^n$ be a set of target outcomes over the $n$ measured
+bits, $t\in[0,1]$ and ${\bowtie}\in\{>,\ge,<,\le\}$. The atomic proposition
+$\pi = \big(\sum_{b\in T}\mathrm{prob}(b) \bowtie t\big)$ and the fragment is
+\[
+\varphi ::= \mathbf{F}\,\pi \mid \mathbf{G}\,\pi \mid
+\mathbf{F}_{\le k}\,\pi \mid \mathbf{G}_{\le k}\,\pi .
+\]
+\end{definition}
+
+A run of circuit $C$ with $N$ shots is cut into $K$ non-overlapping windows
+of $w=N/K$ shots. Window $j$ has empirical target frequency $\hat q_j$ and
+emits the letter $a_j = \mathsf{sat}$ iff $\hat q_j \bowtie \tau$, where
+$\tau$ is the \emph{letter cut-point} defined below. The run therefore
+yields a finite word $a_1\cdots a_K$ over $\Sigma = 2^{\{\pi\}} \cong
+\{\mathsf{sat},\mathsf{unsat}\}$, interpreted under the finite-trace LTL
+semantics of~\cite{bhatia2020ltl,degiacomo2013ltlf}. A letter is emitted
+only for a full window; with prefix windows, a single early shot decides
+the first letter (frequency $0$ or $1$), which makes $\mathbf{F}$ accept and
+$\mathbf{G}$ reject on one shot.
+
+\begin{proposition}[The fragment is star-free]
+\label{prop:starfree}
+For every $\varphi$ in the fragment, $L(\varphi)\subseteq\Sigma^{+}$ is
+star-free: with $s=\mathsf{sat}$, $u=\mathsf{unsat}$,
+$L(\mathbf{F}\pi)=\Sigma^{*}s\Sigma^{*}$,
+$L(\mathbf{G}\pi)=\overline{\Sigma^{*}u\Sigma^{*}}$,
+$L(\mathbf{F}_{\le k}\pi)=\bigcup_{i\le k}u^{i}s\Sigma^{*}$ and
+$L(\mathbf{G}_{\le k}\pi)=\overline{\bigcup_{i\le k}\Sigma^{i}u\Sigma^{*}}$,
+where $\Sigma^{*}=\overline{\emptyset}$ and $u^{i}$, $\Sigma^{i}$ are finite
+concatenations. Hence each $L(\varphi)$ is recognised by a counter-free
+minimal DFA, which is exactly the monitor we construct.
+\end{proposition}
+\begin{proof}
+Each expression uses only letters, union, concatenation and complement.
+Star-freeness is equivalent to LTL-definability and to a counter-free
+minimal DFA by the theorems of Sch\"utzenberger, McNaughton--Papert and Kamp
+restated as Theorems~1--2 in~\cite{bhatia2020ltl}.
+\end{proof}
+
+\emph{Scope.} By Theorem~3 of~\cite{bhatia2020ltl}, counting properties
+such as ``$\pi$ holds in every even window'' are recognisable by a
+measure-once QFA with bounded error but are not LTL-definable. They lie
+outside the fragment by design, not by omission.
+
+\emph{Why the monitor is classical.} Measure-once QFA recognise only group
+languages with bounded error~\cite{bhatia2020ltl}, and
+$\Sigma^{*}s\Sigma^{*}$ is not a group language, so even $\mathbf{F}\pi$
+cannot be monitored by an MO-1QFA. Theorem~6 of~\cite{bhatia2020ltl} gives a
+Latvian QFA for $\mathbf{F}a$ with acceptance probability $1/2$ on members
+and $0$ on non-members. We therefore place the quantum system on the
+\emph{producing} side, as a stochastic source of window words, and keep the
+monitor a counter-free DFA. The quantity of interest becomes the acceptance
+probability $P_C(\varphi)=\Pr[a_1\cdots a_K\in L(\varphi)]$, and a verdict
+is acceptance with a cut-point, as in bounded-error QFA acceptance.
+
+\subsection{Noise-adapted cut-point}
+
+Let $p=\sum_{b\in T}|\langle b|U_C|0\rangle|^2$ be the ideal target mass.
+We model the device as a global depolarising channel with survival
+fraction $f\in(0,1]$, so the observed target mass is
+\begin{equation}
+q = f\,p + (1-f)\,u, \qquad u = |T|/2^{n}.
+\label{eq:depol}
+\end{equation}
+
+\begin{lemma}[Predicate preservation]
+\label{lem:preserve}
+For $f>0$ and $q_t = f\,t + (1-f)\,u$,\; $p\bowtie t \iff q\bowtie q_t$.
+\end{lemma}
+\begin{proof}
+$p\mapsto fp+(1-f)u$ is affine and strictly increasing when $f>0$.
+\end{proof}
+
+The lemma corrects the earlier anchor $p_{\mathrm{ideal}}(1-\varepsilon)^V$,
+which omits the back-flow term $(1-f)u$ and is defined only for $>$: for a
+uniform-output circuit such as QFT on $|0\rangle^{\otimes 4}$, $q=p$ for
+every $f$, while the earlier anchor drifts towards~$0$.
+
+The letter cut-point adds a one-sided sampling margin on the side that
+protects correct runs:
+\begin{equation}
+\tau = q_t \mp \Big(z\sqrt{q_t(1-q_t)/w} + \tfrac{1}{2w}\Big),
+\label{eq:cutpoint}
+\end{equation}
+with $-$ for $>,\ge$ and $+$ for $<,\le$. It uses only the specification,
+the transpiled circuit and the calibration probe; no outcome of the circuit
+under test enters $\tau$.
+
+\begin{theorem}[False-failure bound]
+\label{thm:ff}
+Assume model~\eqref{eq:depol} with known $f$, i.i.d.\ shots, and that $C$
+satisfies $\pi$ ideally ($p\bowtie t$). Let $z=z_{1-\alpha/K}$ for the
+$\mathbf{G}$ family and $z=z_{1-\alpha}$ for the $\mathbf{F}$ family. Then,
+under the normal approximation to the binomial,
+$\Pr[\text{verdict}=\mathrm{FAIL}]\le\alpha$.
+\end{theorem}
+\begin{proof}[Proof sketch]
+By Lemma~\ref{lem:preserve}, $q\bowtie q_t$, so each window emits
+$\mathsf{unsat}$ with probability at most $\alpha'$, the one-sided tail at
+$z$. A $\mathbf{G}$ formula fails only if some window emits
+$\mathsf{unsat}$; by the union bound this has probability at most
+$K\alpha'=\alpha$. An $\mathbf{F}$ formula fails only if every window
+emits $\mathsf{unsat}$, with probability at most $\alpha'^{K}\le\alpha$.
+Bounded forms are dominated by the unbounded case with $K$ replaced by
+$\min(k{+}1,K)$.
+\end{proof}
+
+Replacing the normal tail with Clopper--Pearson bounds makes the theorem
+exact at a small cost in power.
+
+\begin{proposition}[Detection power]
+\label{prop:power}
+If instead $C$ violates $\pi$ by a gap $\Delta$ (for $>$: $p\le t-\Delta$)
+and $m$ is the margin in~\eqref{eq:cutpoint}, Hoeffding's inequality gives,
+whenever $f\Delta>m$,
+$\Pr[\text{verdict}=\mathrm{PASS}]\le K\exp\!\big(-2w(f\Delta-m)^2\big)$
+for the $\mathbf{F}$ family and
+$\le\exp\!\big(-2w(f\Delta-m)^2\big)$ for the $\mathbf{G}$ family.
+\end{proposition}
+
+Together, Theorem~\ref{thm:ff} and Proposition~\ref{prop:power} make the
+verdict a bounded-error decision with an isolated cut-point in the sense
+of~\cite{bhatia2020ltl}. Noise shrinks the isolation gap from $\Delta$ to
+$f\Delta$, and the shot budget needed to restore it grows as
+$\ln(K/\beta)/\big(2(f\Delta-m)^2\big)$.
+
+\subsection{Estimating $f$: differential calibration probe}
+
+A single Bell probe's loss $L_1$ bundles one two-qubit gate with two
+readouts, and on IBM devices readout dominates. Treating $L_1$ as a
+per-gate error rate overstates the decay of deep circuits and makes
+$>$ cut-points too lenient. We run the probe with one and with three
+CNOTs (barriers prevent cancellation) on a directly coupled pair of the
+circuit's physical qubits. Since $L_1\approx e_g+2r$ and
+$L_3\approx 3e_g+2r$,
+\[
+e_g = \tfrac{1}{2}(L_3-L_1),\qquad r=\tfrac12(L_1-e_g),\qquad
+f = (1-e_g)^{N_{2q}}(1-r)^{n},
+\]
+with $N_{2q}$ counted on the transpiled circuit, so routing SWAPs count.
+
+\subsection{Detectability ceiling}
+
+\begin{proposition}
+\label{prop:ceiling}
+Let $C'$ be a faulty version of $C$ with the same ideal outcome
+distribution over the measured bits, i.e.\ total-variation distance
+$0$. Then every oracle whose verdict depends only on the shot record and
+on $(\varphi, f)$ gives $C$ and $C'$ the same verdict distribution in the
+noise-free limit, so no such oracle detects $C'$.
+\end{proposition}
+
+Four of our 18 injected faults have distance $0$ (Table~\ref{tab:ceiling}),
+so recall over all faults is capped at $14/18=0.778$. We report recall on
+all faults and on the detectable subset.
+
+\emph{Model limits.} Model~\eqref{eq:depol} is optimistic for deep
+circuits whose errors are coherent or correlated: on FakeBrisbane the
+QAOA circuit (25 two-qubit gates after transpilation) keeps $0.78$ of its
+target mass against a predicted $0.88$. The guarantee of
+Theorem~\ref{thm:ff} holds only to the extent the model holds;
+mirror-circuit estimates of $f$ are the natural next step.

@@ -10,6 +10,11 @@
 \usepackage{algorithmic}
 \usepackage{url}
 \usepackage{cite}
+\usepackage{amsthm}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
 
 \title{Verification of Noisy Quantum Executions:\\ A Derived, Calibration-Free
 Adaptive Anchor with a Characterized Detectability Frontier}
@@ -73,6 +78,8 @@ noisy-run acceptability.
 % Statistical verification: concentration bounds, Wilson intervals.
 % Position: the adaptive anchor is a *test oracle* for noisy runs.
 
+\input{sections/theory}
+
 \section{Framework}
 \label{sec:framework}
 \subsection{Specification language}
@@ -107,6 +114,32 @@ noisy-run acceptability.
 \label{sec:results}
 \begin{table}[t]
 \centering
+\caption{Spec-driven verdicts (Section~\ref{sec:theory}): 24 circuits,
+10 seeds, 4096 shots in $K=8$ windows, $\alpha=0.05$, differential probe.
+Every verdict comes from the circuit's own LTL spec; no outcome of a
+circuit under test is used to set a threshold.}
+\label{tab:specdriven}
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+Backend & FF rate & Recall (all 18) & Recall (14 detectable) & Precision \\
+\midrule
+FakeBrisbane   & 0/60 & 140/180 = 0.778 & 140/140 = 1.000 & 1.000 \\
+FakeSherbrooke & 0/60 & 139/180 = 0.772 & 139/140 = 0.993 & 1.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+% R0 (spec-driven): at circuit level, 14/14 detectable faults are caught on
+% every Brisbane seed (exact 95% CI [0.77, 1]) and 0/6 correct circuits
+% false-fail (exact 95% upper bound 0.46). The only miss is one Sherbrooke
+% seed of grover_wrong_angle, whose ideal target mass 0.854 sits 0.046
+% below the spec threshold 0.9: a near-boundary fault, as
+% Proposition~\ref{prop:power} predicts. Seeds vary shot sampling and
+% transpiler choices but share one static noise model, so they are not
+% independent devices. Spec thresholds were set from ideal semantics
+% (tests/test_spec_consistency.py), never from noisy runs.
+\begin{table}[t]
+\centering
 \caption{Strategy comparison (10 seeds, hold-out 60/40; mean over seeds).}
 \label{tab:strategies}
 \begin{tabular}{lccc}
@@ -132,6 +165,40 @@ no-ZKC ablation & 0.967 & 1.000 & 0.757 \\
 
 \section{The Detectability Frontier}
 \label{sec:frontier}
+\begin{table}[t]
+\centering
+\caption{Detectability ceiling (ideal statevector). TVD is the total-variation
+distance from the correct circuit's outcome distribution; spec mass is the
+target mass of the family's LTL spec. Faults with TVD $=0$ are invisible to
+any computational-basis oracle.}
+\label{tab:ceiling}
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+Fault & TVD & mass (correct) & mass (fault) & spec catches \\
+\midrule
+grover\_missing\_diffusion & 0.750 & 1.000 & 0.250 & yes \\
+grover\_wrong\_oracle & 1.000 & 1.000 & 0.000 & yes \\
+grover\_wrong\_angle & 0.146 & 1.000 & 0.854 & yes \\
+bv\_wrong\_secret & 1.000 & 1.000 & 0.000 & yes \\
+bv\_missing\_hadamard & 0.938 & 1.000 & 0.062 & yes \\
+bv\_wrong\_cnot & 1.000 & 1.000 & 0.000 & yes \\
+qft\_missing\_swap & 0.000 & 0.062 & 0.062 & no \\
+qft\_wrong\_phase & 0.000 & 0.062 & 0.062 & no \\
+qft\_missing\_h & 0.500 & 0.062 & 0.000 & yes \\
+ghz\_missing\_cnot & 0.500 & 1.000 & 0.500 & yes \\
+ghz\_wrong\_entanglement & 0.000 & 1.000 & 1.000 & no \\
+ghz\_decoherence & 0.000 & 1.000 & 1.000 & no \\
+qaoa\_wrong\_gamma & 0.589 & 0.984 & 0.395 & yes \\
+qaoa\_insufficient\_depth & 0.514 & 0.984 & 0.471 & yes \\
+qaoa\_wrong\_problem & 0.808 & 0.984 & 0.176 & yes \\
+dj\_constant\_function & 1.000 & 1.000 & 0.000 & yes \\
+dj\_wrong\_measurement & 0.750 & 1.000 & 0.250 & yes \\
+dj\_incomplete\_oracle & 1.000 & 1.000 & 0.000 & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 % Proposition sketch: if fault U preserves |<b|U|0>|^2 for all target-
 % relevant b, no measurement-statistics oracle can detect it. Empirical
 % confirmation: QFT phase/swap (uniform spectrum preserved), GHZ
@@ -157,6 +224,6 @@ no-ZKC ablation & 0.967 & 1.000 & 0.757 \\
 % None.
 
 \bibliographystyle{IEEEtran}
-% \bibliography{refs}
+\bibliography{refs}
 
 \end{document}

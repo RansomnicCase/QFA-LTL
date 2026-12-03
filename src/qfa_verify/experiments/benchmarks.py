@@ -72,18 +72,35 @@ class BenchmarkSuite:
                 "ltl_spec": self._get_spec_for_alg(alg_base)
             })
 
-    @staticmethod
-    def _get_spec_for_alg(alg: str) -> str:
-        """Returns the LTL safety property for each algorithm class."""
-        specs = {
-            "grover": "F(prob(|11>) > 0.5)",       
-            "bv": "F(prob(|10101>) > 0.5)",       
-            "dj": "G(prob(|00>) > 0.5)",           
-            "ghz": "G(prob(|000000>) + prob(|111111>) > 0.7)", 
-            "qft": "F(prob(|1010>) > 0.05)",        
-            "qaoa": "F(prob(|0101>) + prob(|1010>) > 0.4)" 
-        }
-        return specs.get(alg, "F(prob('00') > 0.1)")
+    # Basis-string convention: every |b> in a spec is written in Qiskit
+    # counts order (classical bit 0 is the RIGHTMOST character), over the
+    # measured classical bits only. tests/test_spec_consistency.py checks,
+    # on the ideal statevector, that every correct circuit satisfies its spec
+    # and every faulty circuit violates it unless the fault is
+    # measurement-invisible (zero total-variation distance from correct).
+    SPECS = {
+        "grover": "F(prob(|11>) > 0.9)",
+        "bv": "F(prob(|0101>) > 0.5)",
+        "dj": "F(prob(|11>) > 0.5)",
+        "ghz": "G(prob(|000000>) + prob(|111111>) > 0.7)",
+        "qft": "F(prob(|1010>) > 0.05)",
+        "qaoa": "F(prob(|0101>) + prob(|1010>) > 0.7)",
+    }
+
+    # Faults whose ideal output distribution equals the correct circuit's
+    # (TVD = 0). No computational-basis measurement oracle can detect them;
+    # they are reported separately (detectability ceiling).
+    MEASUREMENT_INVISIBLE = {
+        "qft_missing_swap", "qft_wrong_phase",
+        "ghz_wrong_entanglement", "ghz_decoherence",
+    }
+
+    @classmethod
+    def _get_spec_for_alg(cls, alg: str) -> str:
+        """Returns the LTL property for each algorithm class."""
+        if alg not in cls.SPECS:
+            raise KeyError(f"No spec defined for algorithm '{alg}'")
+        return cls.SPECS[alg]
 
     @staticmethod
     def grover_2q(bug_type: Optional[str] = None) -> QuantumCircuit:
@@ -116,7 +133,9 @@ class BenchmarkSuite:
     def bernstein_vazirani_5q(secret: str = "10101", bug_type: Optional[str] = None) -> QuantumCircuit:
         """Bernstein-Vazirani for secret string '10101'"""
         n = 5
-        qc = QuantumCircuit(n, n)
+        # n-1 classical bits: the ancilla (qubit n-1) is never measured, so a
+        # fifth classical bit would always read 0 and pad every outcome.
+        qc = QuantumCircuit(n, n - 1)
         if bug_type != 'missing_hadamard':
             qc.h(n-1)
             qc.z(n-1)
@@ -177,18 +196,26 @@ class BenchmarkSuite:
     
     @staticmethod
     def qaoa_4q(bug_type: Optional[str] = None) -> QuantumCircuit:
-        """QAOA for MaxCut on 4-node ring"""
+        """QAOA (p=2) for MaxCut on a 4-node ring.
+
+        Angles gamma=pi/3 (RZZ) and beta-rotation RX(2*pi/3) put 0.984 of the
+        ideal probability mass on the two optimal cuts |0101> and |1010>.
+        Faults: wrong_gamma uses an untuned gamma=0.5 (mass 0.395),
+        insufficient_depth uses p=1 (mass 0.471), wrong_problem encodes the
+        wrong graph (mass 0.176).
+        """
         n = 4
         qc = QuantumCircuit(n, n)
         qc.h(range(n))
         edges = [(0,1), (1,2), (2,3), (3,0)] if bug_type != 'wrong_problem' else [(0,2), (1,3)]
-        gamma = 0.5 if bug_type != 'wrong_gamma' else 2.0
+        gamma = np.pi / 3 if bug_type != 'wrong_gamma' else 0.5
+        mixer = 2 * np.pi / 3
         for _ in range(1 if bug_type == 'insufficient_depth' else 2):
             for i, j in edges: qc.rzz(gamma, i, j)
-            qc.rx(0.5, range(n))
+            qc.rx(mixer, range(n))
         qc.measure(range(n), range(n))
         return qc
-    
+
     @staticmethod
     def deutsch_jozsa_3q(bug_type: Optional[str] = None) -> QuantumCircuit:
         """Deutsch-Jozsa Algorithm"""

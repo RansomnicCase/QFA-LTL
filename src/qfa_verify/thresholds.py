@@ -176,25 +176,152 @@ class DerivedAnchor(ThresholdStrategy):
         self.z = z
         self.min_floor = min_floor
 
-    def compute_threshold(self, algo, metric_values, circuit=None, noise_estimate=None,
-                          p_ideal: Optional[float] = None, n_shots: int = 1024):
-        if circuit is None or noise_estimate is None or p_ideal is None:
-            return 0.15
-        n_2q = count_2q_gates(circuit)
-        width = circuit.num_qubits
-        effective_volume = n_2q + (width * 0.1)
-        error_rate = max(0.001, noise_estimate)
-        expected = p_ideal * ((1.0 - error_rate) ** effective_volume)
-
-        # Wilson statistical margin on the expected success rate
+    def _wilson_margin(self, expected: float, n_shots: int) -> float:
+        """Wilson half-width for a binomial rate `expected` over `n_shots`."""
         n = max(1, n_shots)
         z = self.z
         p = max(0.001, expected)
         denom = 1 + z**2 / n
-        center = (p + z**2 / (2*n)) / denom
-        margin = (z / denom) * np.sqrt(p*(1-p)/n + z**2/(4*n**2))
-        threshold = expected - margin
-        return max(self.min_floor, threshold)
+        return float((z / denom) * np.sqrt(p*(1-p)/n + z**2/(4*n**2)))
+
+    def bounds(self, circuit, noise_estimate: float, p_ideal: float, n_shots: int = 1024,
+               p_uniform: Optional[float] = None) -> Dict[str, float]:
+        """All intermediate quantities of the anchor, for reporting.
+
+        Returns survival f = (1-eps)^V, expected = p_ideal * f, the Wilson
+        margin, the lower threshold (used for '>' predicates; identical to
+        compute_threshold) and an upper threshold for '<' predicates.
+
+        The upper threshold bounds a quantity that noise pushes *up* (e.g.
+        a forbidden state's probability). Under the same depolarizing model
+        the outcome distribution is f * P_ideal + (1-f) * Uniform, so the
+        noisy expected value is p_ideal * f + p_uniform * (1-f), where
+        p_uniform is the metric's value on the fully depolarized
+        distribution. A run above its Wilson upper bound is suspicious.
+        """
+        n_2q = count_2q_gates(circuit)
+        width = circuit.num_qubits
+        effective_volume = n_2q + (width * 0.1)
+        error_rate = max(0.001, noise_estimate)
+        survival = (1.0 - error_rate) ** effective_volume
+        expected = p_ideal * survival
+        margin = self._wilson_margin(expected, n_shots)
+        lower = max(self.min_floor, expected - margin)
+
+        out = {
+            "n_2q": int(n_2q),
+            "width": int(width),
+            "effective_volume": float(effective_volume),
+            "error_rate": float(error_rate),
+            "survival": float(survival),
+            "p_ideal": float(p_ideal),
+            "expected": float(expected),
+            "margin": float(margin),
+            "n_shots": int(n_shots),
+            "z": float(self.z),
+            "lower": float(lower),
+        }
+        if p_uniform is not None:
+            expected_upper = p_ideal * survival + p_uniform * (1.0 - survival)
+            margin_upper = self._wilson_margin(expected_upper, n_shots)
+            out.update({
+                "p_uniform": float(p_uniform),
+                "expected_upper": float(expected_upper),
+                "margin_upper": float(margin_upper),
+                "upper": float(min(1.0, expected_upper + margin_upper)),
+            })
+        return out
+
+    def compute_threshold(self, algo, metric_values, circuit=None, noise_estimate=None,
+                          p_ideal: Optional[float] = None, n_shots: int = 1024):
+        if circuit is None or noise_estimate is None or p_ideal is None:
+            return 0.15
+        return self.bounds(circuit, noise_estimate, p_ideal, n_shots)["lower"]
+
+
+# ---------------------------------------------------------------------------
+# Spec-driven, noise-adapted cut-point
+# ---------------------------------------------------------------------------
+
+def depolarized_fidelity(circuit, noise_estimate: float) -> float:
+    """Survival fraction f = (1 - eps)^V under the per-gate depolarizing model,
+    with V = #2q gates + 0.1 * width (same volume as the other anchors)."""
+    n_2q = count_2q_gates(circuit)
+    width = circuit.num_qubits
+    volume = n_2q + 0.1 * width
+    eps = min(0.999, max(0.0, float(noise_estimate)))
+    return (1.0 - eps) ** volume
+
+
+def probe_fidelity(n_2q: int, n_bits: int, gate_error: float, readout_error: float) -> float:
+    """Survival fraction from a differential probe: f = (1-e_g)^{#2q} * (1-r)^{n_bits}.
+
+    Unlike depolarized_fidelity, the probe loss is NOT treated as a per-gate
+    error. A single Bell probe's loss bundles one 2q gate with two readouts;
+    on IBM devices readout dominates, so (1-eps)^V with eps = Bell loss is far
+    too pessimistic and makes '>' cut-points too lenient. The differential
+    probe (1 vs 3 CNOTs) separates the two: see SpecDrivenEvaluator.probe.
+    """
+    e_g = min(0.999, max(0.0, gate_error))
+    r = min(0.999, max(0.0, readout_error))
+    return (1.0 - e_g) ** n_2q * (1.0 - r) ** n_bits
+
+
+def noise_adapted_cutpoint(spec_threshold: float, comparison: str, fidelity: float,
+                           n_targets: int, n_bits: int, n_shots: int,
+                           z: float = 1.645) -> float:
+    """Map an ideal-world spec cut-point t to the cut-point an observed
+    frequency must clear on a noisy device.
+
+    Model (global depolarizing channel with survival fraction f): the
+    observed target mass is q = f * p + (1 - f) * u, where p is the ideal
+    target mass and u = |T| / 2^n is the mass the maximally mixed state puts
+    on the target set T. Because q is strictly increasing in p for f > 0,
+
+        p > t  <=>  q > q_t,   with  q_t = f * t + (1 - f) * u,
+
+    so the spec's predicate is preserved exactly under the model, for both
+    directions of comparison. A one-sided normal margin z * sqrt(q_t(1-q_t)/n)
+    (plus a 1/(2n) continuity term) is then applied on the side that protects
+    correct circuits: for '>' / '>=' the cut-point moves down, for '<' / '<='
+    it moves up. With z = 1.645 a circuit sitting exactly on the boundary is
+    false-failed with probability at most about 5% per decision.
+    """
+    f = min(1.0, max(0.0, float(fidelity)))
+    u = n_targets / float(2 ** n_bits)
+    q_t = f * spec_threshold + (1.0 - f) * u
+    n = max(1, int(n_shots))
+    p = min(1.0 - 1e-9, max(1e-9, q_t))
+    margin = z * np.sqrt(p * (1.0 - p) / n) + 0.5 / n
+    if comparison in ('>', '>='):
+        return max(0.0, q_t - margin)
+    if comparison in ('<', '<='):
+        return min(1.0, q_t + margin)
+    raise ValueError(f"Unsupported comparison for a cut-point: {comparison}")
+
+
+class SpecCutpoint(ThresholdStrategy):
+    """Spec-driven cut-point (uses the spec's own threshold, not p_ideal).
+
+    Needs the spec threshold, comparison, number of target bases, number of
+    measured bits and the shot count of the window being decided.
+    """
+
+    name = "spec_cutpoint"
+
+    def __init__(self, z: float = 1.645):
+        self.z = z
+
+    def compute_threshold(self, algo, metric_values, circuit=None, noise_estimate=None,
+                          spec_threshold: Optional[float] = None, comparison: str = '>',
+                          n_targets: int = 1, n_bits: Optional[int] = None,
+                          n_shots: int = 1024, **_):
+        if circuit is None or noise_estimate is None or spec_threshold is None:
+            raise ValueError("SpecCutpoint needs circuit, noise_estimate and spec_threshold")
+        bits = n_bits if n_bits is not None else circuit.num_clbits or circuit.num_qubits
+        f = depolarized_fidelity(circuit, noise_estimate)
+        return noise_adapted_cutpoint(spec_threshold, comparison, f, n_targets, bits,
+                                      n_shots, self.z)
 
 
 class DerivedAnchorRobust(DerivedAnchor):
@@ -276,6 +403,7 @@ STRATEGIES = {
     "hoeffding": HoeffdingBound,
     "wilson": WilsonBound,
     "no_zkc": NoZKC,
+    "spec_cutpoint": SpecCutpoint,
 }
 
 

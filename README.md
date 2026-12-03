@@ -31,12 +31,14 @@ QFA-LTL is a research framework for **testing noisy quantum circuit executions a
 * **Zero-Knowledge Calibration (ZKC)**
   A pre-execution Bell-state probe on the *physical qubits* the circuit maps to. Measures actual device fidelity on the target layout before the circuit runs, and produces a per-run noise estimate ε.
 
-* **Volume-Based Adaptive Anchor**
-  A circuit-specific threshold derived from the probe:
+* **Derived Adaptive Anchor**
+  A circuit-specific threshold derived from the probe, a per-gate depolarizing model and the shot budget. `verify.py` and the Phase-1 experiments use the same formula:
   ```
-  Anchor = (1 - ε)^V × 0.98,   V = (#2q gates) + 0.1 × (register width)
+  f      = (1 - ε)^V,             V = (#2q gates in the transpiled circuit) + 0.1 × width
+  '>' :  Anchor = p_ideal · f − Wilson95(p_ideal · f, shots)
+  '<' :  Anchor = p_ideal · f + p_unif · (1 − f) + Wilson95(·, shots)
   ```
-  The anchor is authoritative for the verdict: pass iff the measured success metric clears it (direction from the LTL predicate). No static thresholds, no per-algorithm hacks.
+  `p_ideal` is what a *correct* circuit achieves: by default the spec's own threshold `t`, or the exact noiseless value of a known-correct circuit passed with `--reference`. It is never taken from the circuit under test, so the anchor cannot adapt to a bug. `p_unif` is the metric on the fully depolarized output. The CLI also reports a static check (the noiseless value of the circuit under test against the spec). The old heuristic `max(0.10, (1 − ε)^V × 0.98)` is still available with `--anchor legacy`.
 
 * **LTL as the Source of Truth**
   The spec is parsed and enforced: `F(prob(|b1> + |b2>) > t)`, `G(prob(|00>) < t)`, and bounded variants. The predicate supplies the target basis states, the comparison direction, and the semantic threshold. Multi-basis (parity-style) predicates are supported.
@@ -59,7 +61,7 @@ QFA-LTL is a research framework for **testing noisy quantum circuit executions a
 
 1. **Specification** — LTL properties define what "acceptable measured behavior" means.
 2. **Calibration** — ZKC probe runs on the mapped physical qubits; estimates noise ε.
-3. **Thresholding** — the volume-based anchor is computed from ε and circuit volume.
+3. **Thresholding** — the derived anchor is computed from ε, circuit volume, p_ideal and the shot budget.
 4. **Execution** — Aer simulator with fake-backend noise models (IBM Runtime path in progress).
 5. **Verdict** — metric (probability / parity / expectation) vs anchor, direction from the spec; structured JSON report.
 

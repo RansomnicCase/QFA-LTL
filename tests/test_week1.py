@@ -87,6 +87,10 @@ def test_batch_monitor():
     print(f"Probabilities: {[round(h.probability,2) for h in history]}\n")
 
 def test_visualization():
+    import shutil
+    import pytest
+    if shutil.which("dot") is None:
+        pytest.skip("Graphviz 'dot' binary not installed")
     print("=== Testing Visualization ===")
     spec = parse_ltl("F<=3(prob(|11>) > 0.8)")
     qfa = SpecQFABuilder.from_ltl(spec)

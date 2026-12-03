@@ -25,10 +25,20 @@ class TemporalMonitor:
     with the operator `c` from the LTL spec. The spec automaton then consumes
     the sat/unsat observation. This makes F(p>t), G(p<t), bounded variants,
     and multi-basis (parity-style) predicates all well-defined.
+
+    Soundness on short prefixes: a window emits a letter only once it holds
+    at least `min_samples` shots. Without this, the first shot alone decides
+    the first letter (fraction 0 or 1), so F accepts on one lucky early shot
+    and G rejects on one unlucky early shot. Default: a full window when
+    `window_size` is set, otherwise 30 shots. Steps of bounded operators
+    (F<=k, G<=k) count decided letters, not raw shots.
     """
+
+    DEFAULT_MIN_SAMPLES = 30
 
     def __init__(self, spec_qfa, target_basis: Union[str, List[str]], threshold: float,
                  comparison: str = '>', window_size: Optional[int] = None,
+                 min_samples: Optional[int] = None,
                  eq_tolerance: Optional[float] = None, eq_z: float = 1.96):
         if comparison not in ('>', '>=', '<', '<=', '=='):
             raise ValueError(f"unsupported comparison '{comparison}'")
@@ -37,6 +47,11 @@ class TemporalMonitor:
         self.threshold = threshold
         self.comparison = comparison
         self.window_size = window_size
+        if min_samples is None:
+            min_samples = window_size if window_size else self.DEFAULT_MIN_SAMPLES
+        if window_size and min_samples > window_size:
+            raise ValueError("min_samples cannot exceed window_size")
+        self.min_samples = max(1, int(min_samples))
         # '==' on an empirical frequency needs a tolerance: with an exact
         # comparison, prob(|b>) == 0.5 over 100 shots is false 92% of the
         # time even when the true probability is exactly 0.5. If no fixed
@@ -86,9 +101,11 @@ class TemporalMonitor:
         current_auto_state = self.spec.initial_state
         self.history = []
 
-        for t, outcome in enumerate(shots):
+        for t in range(len(shots)):
             lo = 0 if self.window_size is None else max(0, t + 1 - self.window_size)
             window = shots[lo:t + 1]
+            if len(window) < self.min_samples:
+                continue  # not enough evidence for a letter yet
             frac = self._window_fraction(window)
             is_sat = self._compare(frac, len(window))
             obs = 'sat' if is_sat else 'unsat'
@@ -101,7 +118,7 @@ class TemporalMonitor:
             status = self._observe(next_state)
 
             state = MonitorState(
-                step=t,
+                step=t,  # shot index at which this letter was emitted
                 automaton_state=next_state,
                 satisfaction=status,
                 probability=frac
