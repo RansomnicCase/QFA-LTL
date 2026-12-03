@@ -33,3 +33,6 @@ outputs/ibm_runs/fake_*
 outputs/grover_oracle.py
 outputs/test_automaton.png
 outputs/verification_report.json
+
+# Run history database for the web console
+data/

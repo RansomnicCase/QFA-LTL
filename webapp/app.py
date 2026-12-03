@@ -19,6 +19,10 @@ app.add_middleware(
 # Serve static UI
 app.mount("/static", StaticFiles(directory="webapp/static"), name="static")
 
+# Product API (run history, explanations, exports, demo scenarios, custom QASM).
+from webapp.product_api import router as product_router  # noqa: E402
+app.include_router(product_router)
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Real example circuits backing the "Verification Console" UI. Each entry

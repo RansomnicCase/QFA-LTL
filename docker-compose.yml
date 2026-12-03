@@ -1,0 +1,12 @@
+services:
+  console:
+    build: .
+    image: qfa-ltl:latest
+    ports:
+      - "8001:8001"
+    volumes:
+      - qfa-data:/data   # run history survives restarts
+    restart: unless-stopped
+
+volumes:
+  qfa-data:
