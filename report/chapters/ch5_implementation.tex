@@ -515,6 +515,16 @@ Golden-reference PI (our baseline) & Yes & Yes & No & Yes (device runs) & Double
 \rowcolor{blue!6}\textbf{TempoQ (ours)} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{No} & Phase-only faults invisible\\ \hline
 \end{tabularx}}
 
+\subsect{5.5.7 Threats to Validity}
+
+\para{Internal validity.} Ground truth does not depend on any noisy run: every label is computed from the exact statevector, and the code that assigns labels is separate from the code under test. All seeds (circuit generation, transpilation, simulation, bootstrap) are fixed and recorded, and each strategy is scored on the same counts, so differences between strategies cannot come from sampling luck in one arm. The calibrated anchor never sees the family of the circuit being judged (leave-one-family-out), which rules out fitting to the test data.
+
+\para{Construct validity.} Apart from the 18 hand-written faults, faults are synthetic mutations (gate deletion, replacement and insertion, control/target swap, qubit retargeting, angle perturbation) rather than bugs taken from real projects. The operators follow those of Muskit and QMutPy \rc{mendiluze2021}, \rc{fortunato2022}, which were designed to imitate real quantum bugs, but the mix of fault types in practice may differ. Total-variation distance is used as the effect size because it is the quantity a measurement-based oracle can observe; faults that matter only for phase-sensitive uses are therefore counted as undetectable rather than as missed.
+
+\para{External validity.} The 210-circuit evaluation uses calibrated noise models of two IBM devices, not the devices themselves. The hardware study covers 24 circuits on two Heron r2 processors and used the derived anchor, not the calibrated one. Circuits have at most 16 qubits. Results may not transfer to other hardware families (trapped ions, neutral atoms), to much deeper circuits, or to days on which the device has drifted far from its calibration.
+
+\para{Conclusion validity.} Runs of the same circuit are correlated, so all intervals use a cluster bootstrap over circuits and circuit-level tests use exact methods; pairwise comparisons are Holm-corrected. The sample of correct programs is the binding constraint: zero false failures out of 37 has a one-sided 97.5\% Clopper--Pearson upper bound of 9.5\%, which supports the claim ``below 10\%'' and no stronger one. Growing the correct-program set is the most direct way to tighten this bound.
+
 \sect{5.6 Inferences Drawn}
 
 \begin{enumerate}[leftmargin=2em,itemsep=3pt,topsep=2pt]

@@ -120,7 +120,25 @@ by least squares without intercept, leaving out the family of the program being 
 \end{equation}
 On FakeBrisbane the fit gives about 0.74\% loss per compiled two-qubit gate and 1.0\% per measured bit (Figure~\ref{fig:survival}). The circuit under test is never used as a reference: the model needs only a one-off characterisation of the device on unrelated programs.
 
-\subsect{3.2.4 Detectability Ceiling}
+\subsect{3.2.4 Sample Size and Computational Cost}
+
+Proposition~\ref{prop:power} can be inverted to plan a run before any device time is spent.
+
+\begin{corollary}[Shot budget]
+\label{cor:shots}
+For a target miss probability $\beta$ on the $\mathbf{F}$ family, it suffices that each window holds
+\[ w \;\ge\; \frac{\ln(K/\beta)}{2\,(f\Delta - m)^2} \]
+shots, where $m$ is the margin of \eqref{eq:cutpoint}; the total budget is $N = Kw$.
+\end{corollary}
+\begin{proof}
+Set the bound of Proposition~\ref{prop:power} equal to $\beta$ and solve for $w$.
+\end{proof}
+
+\para{Worked example.} With the default $N=4096$ shots in $K=8$ windows ($w=512$), a target near $q_t=0.5$ and $z=1.645$, the margin is $m=0.037$. A fault that lowers the ideal target mass by $\Delta=0.2$ on a device with survival $f=0.8$ leaves an observed gap $f\Delta=0.16$, so $f\Delta-m=0.123$. Corollary~\ref{cor:shots} then requires $w\ge 169$ for $\beta=0.05$, and at $w=512$ the miss probability is below $2\times10^{-6}$. The same fault on a device with $f=0.3$ leaves a gap of only $0.06-0.037=0.023$, which would need about $4800$ shots per window. This is the quantitative form of the observation in Chapter~5 that recall is limited by the device's survival and by the noise model, not only by the shot count.
+
+\para{Computational cost.} Parsing is linear in the length of $\varphi$, and the monitor has at most $k+2$ states, so it is built in $O(k)$ time. The monitor reads the shot record once: $O(N)$ time and $O(1)$ memory beyond the current window count, which is what allows streaming evaluation. Exact simulation stores only non-zero amplitudes, so for a circuit of $g$ gates whose state never has more than $s\le 2^n$ non-zero amplitudes it costs $O(g\,s)$ time and $O(s)$ memory; permutation-heavy benchmark circuits (Bernstein--Vazirani, adders) keep $s$ small, while QFT and Grover reach $s=2^n$. Circuits above 16 qubits are rejected. Amplitudes with probability below $10^{-10}$ are pruned, and if the support still exceeds a fixed cap the least likely states are dropped and their total probability is recorded as \texttt{truncation\_error}, which bounds the resulting error in $p$. Probe and anchor computation are constant time once the probe counts are in. The verifier's cost is therefore dominated by simulation for wide dense circuits and by device queue time on hardware, never by the logic or the monitor.
+
+\subsect{3.2.5 Detectability Ceiling}
 
 \begin{proposition}[Detectability ceiling]
 \label{prop:ceiling}
@@ -132,7 +150,7 @@ In the noise-free limit the shot records of $C$ and $C'$ are i.i.d. samples from
 
 The proposition turns ``the oracle missed it'' into a testable claim. In the 210-circuit benchmark, 30 of the 163 faults have TVD $=0$ (most are phase-only mutations, such as a $Z$ gate inserted just before measurement), so no computational-basis oracle can exceed recall $133/163=0.816$ on the full suite. We therefore report recall both on all faults and on the 133 detectable ones.
 
-\subsect{3.2.5 End-to-End Solution}
+\subsect{3.2.6 End-to-End Solution}
 
 Putting the parts together, a TempoQ verification proceeds as follows: parse $\varphi$ and build its counter-free monitor; compute $p$ exactly; transpile $C$ for the backend; run the probe and compute the anchor ($\tau_{\mathrm{derived}}$ by default, $\tau_{\mathrm{cal}}$ when a device characterisation exists); execute $C$; split the shots into windows; emit letters by comparing each window with the anchor in the direction given by $\bowtie$; run the monitor; and return the verdict with the full chain of quantities as evidence. Algorithms 1--4 in Section 5.3.2 give the procedures.
 

@@ -237,6 +237,7 @@ The web product has two pages: a landing page at \texttt{/} that explains the id
 
 \begin{figure}[!htb]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[font=\footnotesize, >={Stealth[length=5pt]}, line width=0.55pt,
   pg/.style={draw=blue!50!black, rounded corners=3pt, fill=blue!7, align=center, text width=3.3cm, minimum height=1.1cm},
   sec/.style={draw=gray!60, rounded corners=2pt, fill=white, align=center, text width=2.3cm, minimum height=0.95cm},
@@ -257,7 +258,7 @@ The web product has two pages: a landing page at \texttt{/} that explains the id
 \end{scope}
 \node[font=\footnotesize\bfseries, anchor=south west, text=gray!60!black] at (grp.north west) {Sections of the console};
 \coordinate (xg) at ($(app.south)+(0.6,0)$); \draw[->] (xg) -- (xg |- grp.north);
-\end{tikzpicture}
+\end{tikzpicture}}
 \figcap{fig:uimap}{Navigation map of the web product}
 \end{figure}
 
