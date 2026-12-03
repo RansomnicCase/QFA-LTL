@@ -45,6 +45,13 @@ def main():
     parser.add_argument("--backend", default="fake_brisbane", help="Backend noise model")
     parser.add_argument("--noise", type=float, default=0.0, help="Adversarial noise injection probability (0.0 to 1.0)")
     parser.add_argument("--seed", type=int, default=None, help="Random seed for reproducible runs")
+    parser.add_argument("--anchor", choices=['derived', 'legacy'], default='derived',
+                        help="Threshold formula. 'derived' (default): p_ideal*(1-eps)^V - Wilson95 margin. "
+                             "'legacy': max(0.10, (1-eps)^V*0.98), kept for comparison.")
+    parser.add_argument("--reference", help="Optional known-correct circuit (.qasm/.py). The derived anchor "
+                        "takes p_ideal from its noiseless output instead of from the spec threshold.")
+    parser.add_argument("--shots", type=int, default=1024,
+                        help="Shots for the circuit run; also sets the anchor's Wilson margin")
     parser.add_argument("--output", help="Optional path to save JSON report")
 
     args = parser.parse_args()
@@ -54,10 +61,12 @@ def main():
 
     try:
         # 1. Initialize Engine
-        engine = UniversalVerifier(backend_name=args.backend, seed=args.seed)
+        engine = UniversalVerifier(backend_name=args.backend, seed=args.seed,
+                                   anchor=args.anchor, shots=args.shots)
         
         # 2. Load Circuit (New Robust Loader)
         qc = load_circuit(args.circuit)
+        reference = load_circuit(args.reference) if args.reference else None
         
         # 3. Run Production Pipeline (includes ZKC and Noise Injection)
         report = engine.verify(
@@ -65,7 +74,8 @@ def main():
             args.spec, 
             metric_type=args.metric, 
             target_params=target, 
-            adversarial_noise=args.noise
+            adversarial_noise=args.noise,
+            reference_circuit=reference
         )
 
         # 4. Formatted Output for Research Results
@@ -81,7 +91,24 @@ def main():
         
         # Hardware Health Section (ZKC)
         print(f" [ZKC] Probe Loss:      {report['calibration_loss']:.4f}")
-        print(f" [ZKC] Adaptive Anchor:  {report['threshold']:.4f}")
+        details = report.get('anchor_details', {})
+        if details.get('method') == 'derived':
+            side = "upper" if details['bound'] == 'upper' else "lower"
+            print(f" [ANCHOR] Formula:      derived ({side} bound, {details['n_shots']} shots)")
+            src = "reference circuit" if details['p_ideal_source'] == 'reference' else "spec threshold"
+            print(f" [ANCHOR] p_ideal:      {details['p_ideal']:.4f}  (from {src})")
+            print(f" [ANCHOR] Volume V:     {details['effective_volume']:.1f}  "
+                  f"(2q={details['n_2q']}, width={details['width']})")
+            print(f" [ANCHOR] Survival:     {details['survival']:.4f}")
+            exp_key, m_key = ('expected_upper', 'margin_upper') if side == 'upper' else ('expected', 'margin')
+            print(f" [ANCHOR] Expected:     {details[exp_key]:.4f} ± {details[m_key]:.4f}")
+        else:
+            print(f" [ANCHOR] Formula:      {details.get('method', 'legacy')}")
+        print(f" [ANCHOR] Threshold:    {report['threshold']:.4f}")
+        check = details.get('ideal_check') or {}
+        if 'p_ideal_self' in check:
+            status = "meets spec" if check['satisfies_spec'] else "VIOLATES SPEC"
+            print(f" [STATIC] Noiseless:    {check['p_ideal_self']:.4f}  ({status})")
         print("-" * 55)
         
         # Logic Verdict Section
@@ -90,23 +117,28 @@ def main():
         print("═"*55 + "\n")
 
         # 5. Structured Logging (Save to JSON)
-        if args.output or True:  # Defaulting to true for Phase 3 checklist compliance
+        if True:  # Always write a report (Phase 3 checklist compliance)
             report_path = args.output if args.output else f"outputs/verification_report.json"
             # Ensure output directory exists
-            os.makedirs(os.path.dirname(report_path), exist_ok=True)
+            os.makedirs(os.path.dirname(report_path) or ".", exist_ok=True)
             
             structured_data = {
                 "timestamp": datetime.now().isoformat(),
                 "input_file": args.circuit,
+                "reference_file": args.reference,
                 "backend": args.backend,
                 "spec": args.spec,
                 "adversarial_noise": args.noise,
                 "seed": args.seed,
+                "shots": args.shots,
+                "anchor": args.anchor,
                 "results": {
                     "verdict": report['verdict'],
                     "metric_value": report['metric_value'],
                     "threshold": report['threshold'],
-                    "calibration_loss": report['calibration_loss']
+                    "calibration_loss": report['calibration_loss'],
+                    "anchor_method": report.get('anchor_method'),
+                    "anchor_details": report.get('anchor_details')
                 }
             }
             with open(report_path, 'w') as f:
