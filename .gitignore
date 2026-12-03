@@ -26,3 +26,5 @@ paper/*.bbl
 paper/*.blg
 paper/*.log
 paper/*.out
+# Local-testing job manifests (real-hardware manifests are kept)
+outputs/ibm_runs/fake_*

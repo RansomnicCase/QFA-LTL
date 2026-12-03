@@ -12,14 +12,18 @@ from ..thresholds import ThresholdStrategy, AdaptiveZKC, DerivedAnchor, get_stra
 
 
 class SafetyOrchestrator:
-    def __init__(self, backend="fake_brisbane", use_ibm: bool = False, token: Optional[str] = None, seed: Optional[int] = None):
+    def __init__(self, backend="fake_brisbane", use_ibm: bool = False, token: Optional[str] = None,
+                 seed: Optional[int] = None, instance: Optional[str] = None,
+                 ibm_local_testing: bool = False):
         self.backend = backend
         self.use_ibm = use_ibm
         self.seed = seed
         
-        # Select Backend Runner based on mode
-        if use_ibm and token:
-            self.runner = IBMRunner(token=token)
+        # Select Backend Runner based on mode. With use_ibm the token is
+        # optional: IBMRunner falls back to a saved account / env vars.
+        if use_ibm:
+            self.runner = IBMRunner(token=token, instance=instance, seed=seed,
+                                    local_testing=ibm_local_testing)
         else:
             self.runner = SimulatorRunner(seed=seed)
             
@@ -106,7 +110,8 @@ class SafetyOrchestrator:
             self._learn_targets(results)
             
             # Compute thresholds using the strategy
-            thresholds = self._diagnose_and_get_thresholds(results, strategy, suite_obj, holdout_fraction)
+            thresholds = self._diagnose_and_get_thresholds(results, strategy, suite_obj, holdout_fraction,
+                                                            n_shots=shots)
             eval_results = self._evaluate_with_thresholds(results, thresholds, gray_margin=gray_margin)
             
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -144,7 +149,8 @@ class SafetyOrchestrator:
         return counts.get(target, 0) / total if target else max(counts.values())/total
 
     def _diagnose_and_get_thresholds(self, results: List[IBMJobResult], strategy: ThresholdStrategy,
-                                     suite_obj: Optional[BenchmarkSuite] = None, holdout_fraction: float = 0.0) -> Dict:
+                                     suite_obj: Optional[BenchmarkSuite] = None, holdout_fraction: float = 0.0,
+                                     n_shots: int = 1024) -> Dict:
         """Compute thresholds using the given strategy.
 
         If holdout_fraction > 0, correct circuits are split into calibration and test sets.
@@ -197,9 +203,15 @@ class SafetyOrchestrator:
                 noise_estimate = float(max(0.001, 1.0 - np.mean(cal_vals)))
 
             try:
-                thresholds[algo] = strategy.compute_threshold(
-                    algo, cal_vals, circuit, noise_estimate, p_ideal=p_ideal
-                )
+                if isinstance(strategy, DerivedAnchor):
+                    # The Wilson margin must use the real shot budget.
+                    thresholds[algo] = strategy.compute_threshold(
+                        algo, cal_vals, circuit, noise_estimate, p_ideal=p_ideal, n_shots=n_shots
+                    )
+                else:
+                    thresholds[algo] = strategy.compute_threshold(
+                        algo, cal_vals, circuit, noise_estimate, p_ideal=p_ideal
+                    )
             except TypeError:
                 # Strategies that don't accept p_ideal
                 thresholds[algo] = strategy.compute_threshold(algo, cal_vals, circuit, noise_estimate)
@@ -214,6 +226,18 @@ class SafetyOrchestrator:
         honest analog of real-device calibration that the derived anchor is
         calibrated against.
         """
+        if self.use_ibm and hasattr(self.runner, 'run_zkc_probe'):
+            # Real hardware: measure the noise floor on the device itself
+            # instead of silently falling back to the 2% default.
+            try:
+                cache = self.__dict__.setdefault('_hw_probe_loss', {})
+                if self.backend not in cache:
+                    cache[self.backend] = self.runner.run_zkc_probe(self.backend, shots=4096)
+                    print(f"📡 Hardware ZKC probe loss ε = {cache[self.backend]:.4f}")
+                return cache[self.backend]
+            except Exception as e:
+                print(f"⚠️ Hardware ZKC probe failed ({e}); using ε = 0.02")
+                return 0.02
         try:
             from qiskit import QuantumCircuit, transpile
             from qiskit_aer import AerSimulator
@@ -332,6 +356,10 @@ class SafetyOrchestrator:
                                   gray_margin: float = 0.0) -> List[Dict]:
         evaluated = []
         for res in results:
+            if not res.success or not res.counts:
+                # A failed hardware job has no counts; skip it rather than
+                # dividing by zero (it is logged by the runner).
+                continue
             base = res.circuit_name.split('_')[0]
             is_buggy = 'correct' not in res.circuit_name
             val = self._calculate_metric(base, res.counts, sum(res.counts.values()))

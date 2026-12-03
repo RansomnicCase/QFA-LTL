@@ -1,23 +1,105 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>QFA-LTL Verification Console</title>
-    <link rel="stylesheet" href="/static/styles.css" />
-  </head>
-  <body>
-    <nav class="nav">
-      <span class="nav-brand">
-        <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
-        QFA&#8209;LTL
-      </span>
-      <span class="tag tag-outline">Verification Console</span>
-      <span class="text-muted" style="font-size:12px;margin-left:auto">Hardware-aware temporal verification for NISQ circuits</span>
-    </nav>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f1ede3">
+  <title>QFA–LTL / Quantum verification</title>
+  <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/script.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#setup">Skip to experiment setup</a>
+  <header class="masthead page-width">
+    <a class="brand" href="/" aria-label="QFA-LTL home"><img src="/static/mark.svg" width="30" height="30" alt=""><span>QFA–LTL</span></a>
+    <span class="mast-purpose">Noise-adaptive circuit verification</span>
+    <nav aria-label="Console"><a href="#circuit">Circuit trace</a><a href="#method">Method</a><a href="https://github.com/RansomnicCase/QFA-LTL">Source <span aria-hidden="true">↗</span></a></nav>
+  </header>
+  <main>
+    <div class="instrument page-width">
+      <section class="comparison" aria-labelledby="readout-title">
+        <div class="section-line">
+          <h2 id="readout-title">Adaptive anchor comparator</h2>
+          <span class="status" id="run-status" data-state="idle">Awaiting run</span>
+        </div>
+        <div class="plot" id="dial">
+          <div class="plot-readout" id="readout"></div>
+          <svg id="dial-svg" viewBox="45 0 730 450" role="img" aria-label="Unpopulated measurement scale"></svg>
+        </div>
+        <div class="readout-footer" id="readout-footer"></div>
+      </section>
+      <section class="setup" id="setup" aria-labelledby="setup-title">
+        <h1 id="setup-title">Quantum<br>verification<span>.</span></h1>
+        <p class="intro">Test noisy quantum circuits against temporal specifications.</p>
+        <form id="setup-form">
+          <fieldset id="settings">
+            <div class="setting">
+              <label for="circuit-input">Circuit</label><select id="circuit-input" name="circuit"></select>
+            </div>
+            <fieldset class="setting mode">
+              <legend class="sr">Specification mode</legend><span aria-hidden="true">Mode</span>
+              <div class="segmented">
+                <label><input type="radio" name="mode" value="example" checked><span>Preset</span></label>
+                <label><input type="radio" name="mode" value="custom"><span>Custom</span></label>
+              </div>
+            </fieldset>
+            <div class="preset" id="preset">
+              <span id="preset-metric"></span><code id="preset-spec"></code><small id="preset-target"></small>
+            </div>
+            <div id="custom" hidden>
+              <div class="setting"><label for="spec">LTL specification</label><input id="spec" name="spec" spellcheck="false" autocomplete="off" aria-describedby="spec-help"></div>
+              <div class="setting"><label for="metric">Success metric</label><select id="metric" name="metric"><option value="probability">Probability</option><option value="parity">Parity</option><option value="expectation">Expectation</option></select></div>
+              <div class="setting"><label for="target">Target override</label><input id="target" name="target" type="text" placeholder="e.g. 000,111" autocomplete="off" spellcheck="false"></div>
+              <p class="help" id="spec-help">Use F for eventually or G for always. For multiple basis states, enter a comma-separated target override.</p>
+            </div>
+            <div class="setting"><label for="backend">Noise model</label><select id="backend" name="backend"><option value="fake_brisbane">Fake Brisbane</option><option value="fake_sherbrooke">Fake Sherbrooke</option></select></div>
+            <div class="setting noise-setting">
+              <label for="noise">Injected noise</label>
+              <div class="noise-control"><input id="noise" name="noise" type="range" min="0" max="30" value="0" aria-valuetext="0%" aria-describedby="noise-help"><output id="noise-value" for="noise">0%</output></div>
+            </div>
+            <p class="help" id="noise-help">Injection probability for the next run.</p>
+          </fieldset>
+          <button type="submit" class="run-button"><span id="run-label">Run verification</span><svg viewBox="0 0 28 20" width="28" height="20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M1 10h24m-7-7 7 7-7 7"/></svg></button>
+        </form>
+      </section>
+    </div>
 
-    <div id="app" class="qfa-grid"></div>
+    <section class="trace-band" id="circuit" aria-labelledby="trace-title">
+      <div class="page-width trace-content">
+        <div class="section-line trace-header">
+          <h2 id="trace-title">Circuit trace</h2><span id="trace-meta"></span>
+        </div>
+        <div class="trace-layout">
+          <div class="trace-main">
+            <div id="trace-viewport" class="trace-viewport"></div>
+            <div class="trace-transport">
+              <button id="gate-back" type="button" aria-label="Previous gate layer">←</button>
+              <button id="gate-next" type="button" aria-label="Next gate layer">→</button>
+              <label class="sr" for="gate-step">Circuit layer</label><input type="range" id="gate-step" min="1" max="2" value="1">
+              <output id="gate-count" for="gate-step"></output><span class="trace-help">Select a layer or scrub the trace.</span>
+            </div>
+          </div>
+          <div class="gate-inspector">
+            <div class="gate-inspector-title" id="gate-inspector-title">Selected layer</div>
+            <div id="gate-detail" aria-live="polite"></div>
+            <p id="trace-note"></p>
+          </div>
+        </div>
+      </div>
+    </section>
 
-    <script src="/static/script.js"></script>
-  </body>
+    <section id="report" class="page-width report" aria-label="Verification report" hidden></section>
+    <section id="method" class="page-width method" aria-labelledby="method-title">
+      <div><h2 id="method-title">How the anchor works</h2><p>The verifier calibrates, measures, then compares.</p></div>
+      <div class="method-steps">
+        <div><h3>Calibrate</h3><p>A Bell-state probe estimates loss on the mapped qubits.</p></div>
+        <div><h3>Set the anchor</h3><p>The verifier combines probe loss with circuit volume to set the run’s threshold.</p></div>
+        <div><h3>Compare</h3><p>Qiskit Aer samples the circuit with the selected noise model. The LTL predicate sets the direction of the comparison.</p></div>
+      </div>
+    </section>
+  </main>
+  <footer class="page-width footer"><span>QFA–LTL</span><span>Qiskit Aer simulation · IBM backend noise models</span></footer>
+  <div id="announcement" class="sr" role="status"></div>
+</body>
 </html>
