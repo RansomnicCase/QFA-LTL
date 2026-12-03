@@ -209,6 +209,8 @@ A parse error, an unsupported gate, a failed job or an unreachable backend must 
 \subsubsect{2.3.4.3 Security Requirements}
 IBM credentials must stay in the user's local Qiskit configuration and must never be written to the repository, logs or reports. The web API accepts circuits only as presets or pasted OpenQASM, never as executable Python, and accepts no hardware credentials; it must be placed behind authentication, request-size limits and restricted CORS before any public deployment.
 
+Table~\ref{tab:nfr} summarises the non-functional requirements of Sections 2.3.4.1--2.3.4.3 together with the check used to verify each one.
+
 \tabcap{tab:nfr}{Non-functional requirements and how they are verified}
 {\tbl\renewcommand{\arraystretch}{1.12}
 \begin{longtable}{|C{40pt}|L{68pt}|L{160pt}|L{120pt}|}

@@ -221,7 +221,7 @@ TempoQ's behaviour is defined by four algorithms. Algorithm~\ref{alg:verify} is 
 
 \subsect{5.3.3 Project Deployment}
 
-TempoQ can be deployed in three ways, shown in Figure~\ref{fig:deploy}. As a \textbf{library and CLI}, it is installed with \texttt{pip install -e .} and used from Python or from \texttt{verify.py}, for example in a CI job. As a \textbf{web service}, \texttt{docker compose up} starts Uvicorn serving the FastAPI application on port 8001, with run history kept in a SQLite database on a mounted volume; the same server can be started without Docker with \texttt{python -m uvicorn webapp.app:app --port 8001}. For \textbf{hardware runs}, \texttt{run\_ibm\_hardware.py} executes on the user's machine, where Qiskit holds the IBM credentials; it submits the probe and circuit jobs to IBM Quantum over HTTPS and stores job identifiers, calibration snapshots and counts locally. A \texttt{--dry-run} mode exercises the whole hardware path against a local simulator for free. During the showcase the web console runs on a team member's laptop at \texttt{http://127.0.0.1:8001}.
+The component view of the system is the layered architecture of Figure~\ref{fig:arch}; this section describes how those components are deployed. TempoQ can be deployed in three ways, shown in the deployment diagram of Figure~\ref{fig:deploy}. As a \textbf{library and CLI}, it is installed with \texttt{pip install -e .} and used from Python or from \texttt{verify.py}, for example in a CI job. As a \textbf{web service}, \texttt{docker compose up} starts Uvicorn serving the FastAPI application on port 8001, with run history kept in a SQLite database on a mounted volume; the same server can be started without Docker with \texttt{python -m uvicorn webapp.app:app --port 8001}. For \textbf{hardware runs}, \texttt{run\_ibm\_hardware.py} executes on the user's machine, where Qiskit holds the IBM credentials; it submits the probe and circuit jobs to IBM Quantum over HTTPS and stores job identifiers, calibration snapshots and counts locally. A \texttt{--dry-run} mode exercises the whole hardware path against a local simulator for free. During the showcase the web console runs on a team member's laptop at \texttt{http://127.0.0.1:8001}.
 
 \begin{figure}[!htb]
 \centering
@@ -538,6 +538,8 @@ Golden-reference PI (our baseline) & Yes & Yes & No & Yes (device runs) & Double
 \end{enumerate}
 
 \sect{5.7 Validation of Objectives}
+
+Table~\ref{tab:validation} maps each objective approved in Section 1.7 to the evidence in this report that shows it was met.
 
 \tabcap{tab:validation}{Validation of the approved objectives}
 {\tbl\renewcommand{\arraystretch}{1.18}
