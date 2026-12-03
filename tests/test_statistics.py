@@ -76,8 +76,10 @@ def test_ideal_oracle_matches_known_outputs():
     assert spec["bv_correct"]["targets"] == ["0101"]
     assert spec["bv_correct"]["p_ideal"] == pytest.approx(1.0)
     undetectable = sorted(k for k, v in spec.items() if not v["detectable"])
-    assert undetectable == ["ghz_decoherence", "ghz_wrong_entanglement",
-                            "qft_missing_swap", "qft_wrong_phase"]
+    assert undetectable == ["ghz_decoherence", "qft_missing_swap", "qft_wrong_phase"]
+    # chain-CNOT GHZ prepares the same state: an equivalent mutant, not a bug
+    assert spec["ghz_wrong_entanglement"]["mutant_class"] == "equivalent"
+    assert not spec["ghz_wrong_entanglement"]["is_buggy"]
 
 
 def test_ideal_distribution_sums_to_one():
