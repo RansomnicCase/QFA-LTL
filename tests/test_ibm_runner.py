@@ -106,3 +106,21 @@ def test_default_probe_mode_is_device():
     from src.qfa_verify.experiments.orchestrator import SafetyOrchestrator
     o = SafetyOrchestrator(backend="fake_brisbane", use_ibm=True, ibm_local_testing=True)
     assert o.probe_mode == "device"
+
+
+def test_calibrated_hardware_driver_dry_run(tmp_path, monkeypatch):
+    """run_ibm_calibrated.py end to end on FakeBrisbane, original suite."""
+    import json, runpy
+    monkeypatch.chdir(tmp_path)
+    script = str(Path(__file__).parent.parent / "run_ibm_calibrated.py")
+    monkeypatch.setattr(sys, "argv", [script, "--dry-run", "--suite", "original", "--shots", "256"])
+    runpy.run_path(script, run_name="__main__")
+    out = next((tmp_path / "outputs" / "experiments").glob("fake_brisbane_calibrated_original_*.json"))
+    data = json.loads(out.read_text())
+    assert len(data["calibration_runs"]) == 6          # one per correct program
+    assert {r["strategy"] for r in data["records"]} == {"calibrated", "derived"}
+    assert len(data["records"]) == 2 * 24
+    s = data["summary"]["calibrated"]
+    assert s["false_failures"][1] == 6 and s["recall"][1] + s["equivalent_flagged"][1] == 18
+    # calibration runs are never scored
+    assert all(not r["circuit"].endswith("__cal") for r in data["records"])
