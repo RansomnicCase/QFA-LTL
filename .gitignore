@@ -19,3 +19,10 @@ outputs/experiments/*.json
 dist/
 build/
 *.egg-info/
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
