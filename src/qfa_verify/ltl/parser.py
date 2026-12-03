@@ -55,7 +55,9 @@ class LTLTransformer(Transformer):
         # args = [basis..., comparison, number]
         comp = args[-2]
         num = args[-1]
-        bases = list(args[:-2])
+        bases = []
+        for b in args[:-2]:
+            bases.extend(b if isinstance(b, list) else [str(b)])
         return {
             'type': 'probability',
             'bases': bases,
@@ -64,6 +66,10 @@ class LTLTransformer(Transformer):
             'threshold': float(num)
         }
     
+    def sum_prob(self, *terms):
+        # prob(|a>) + prob(|b>) + ... -> flat list of basis strings
+        return [str(t) for t in terms]
+
     def prob_basis(self, basis):
         return str(basis)
     
