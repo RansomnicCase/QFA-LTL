@@ -3,168 +3,211 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f1ede3">
+  <meta name="theme-color" content="#0c1f3a">
   <meta name="description" content="TempoQ checks noisy quantum circuits against temporal specifications, with a pass mark that adapts to how noisy the device is right now.">
   <title>TempoQ · Noise-adaptive quantum circuit testing</title>
   <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/landing.css">
   <script src="/static/landing.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="mast wrap">
-    <a class="brand" href="/" aria-label="TempoQ home"><img src="/static/mark.svg" width="30" height="30" alt=""><span>TempoQ</span></a>
-    <nav aria-label="Page">
-      <a href="#how">How it works</a>
-      <a href="#proof">Results</a>
-      <a href="#limits">Limits</a>
-      <a class="nav-cta" href="/app">Open the console</a>
-    </nav>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="logo" viewBox="0 0 52 34" fill="none" stroke-linecap="round">
+      <g stroke="currentColor">
+        <circle cx="15" cy="15" r="11.5" stroke-width="3"/>
+        <ellipse cx="15" cy="15" rx="11.5" ry="4" transform="rotate(-18 15 15)" stroke-width="1.3" stroke-opacity=".45"/>
+        <path d="M15 15 19.8 9.4" stroke-width="1.6"/>
+        <path d="M21 25.5c2.2 2.6 4.6 3.5 8 3.5h18" stroke-width="3"/>
+        <path d="M34.5 29v-4M40.5 29v-4" stroke-width="2.2"/>
+      </g>
+      <circle cx="20.6" cy="8.6" r="3.4" fill="#f2b33d"/>
+      <path d="M47 29V20" stroke="#f2b33d" stroke-width="3"/>
+    </symbol>
+  </svg>
+
+  <header class="hero">
+    <div class="mast wrap">
+      <a class="brand" href="/" aria-label="TempoQ home"><svg class="logo" width="52" height="34"><use href="#logo"/></svg><span>TempoQ</span></a>
+      <nav aria-label="Page">
+        <a href="#why">Why</a>
+        <a href="#how">How it works</a>
+        <a href="#proof">Results</a>
+        <a class="nav-cta" href="/app">Open the console</a>
+      </nav>
+    </div>
+
+    <div class="hero-grid wrap">
+      <h1>Quantum tests that know how noisy the chip is today.</h1>
+      <div class="hero-side">
+        <p class="lede">A fixed pass mark fails good circuits on a noisy day and lets bugs through on a quiet one. TempoQ measures the device first, then sets the pass mark for this run.</p>
+        <div class="actions">
+          <a class="button gold" href="/app?demo=ghz-bug">Watch a bug get caught</a>
+          <a class="button ghost" href="/app">Open the console</a>
+        </div>
+      </div>
+    </div>
+
+    <figure class="monitor wrap" aria-labelledby="monitor-title">
+      <figcaption class="monitor-head">
+        <div>
+          <h2 id="monitor-title">The monitor, shot by shot</h2>
+          <p>Each tick is one shot. Tall gold ticks hit the target state. The line is the share of hits in the last 100 shots, checked against the pass mark <i class="math">τ</i> as the run goes.</p>
+        </div>
+        <div class="toggle" role="group" aria-label="Circuit to stream">
+          <button type="button" data-p="0.82" aria-pressed="true">Correct circuit</button>
+          <button type="button" data-p="0.46" aria-pressed="false">Buggy circuit</button>
+        </div>
+      </figcaption>
+      <div class="monitor-body">
+        <canvas id="stream" width="1200" height="220" role="img" aria-label="Simulated shot stream with a windowed probability line and the pass mark"></canvas>
+        <dl class="readout" aria-live="polite">
+          <div><dt>Shots</dt><dd id="r-shots">0</dd></div>
+          <div><dt>Last 100 shots</dt><dd id="r-p">–</dd></div>
+          <div><dt>Pass mark <i class="math">τ</i></dt><dd>0.70</dd></div>
+          <div><dt>Property</dt><dd><code>G(prob(|t⟩) &gt; τ)</code></dd></div>
+          <div class="verdict"><dt>Verdict</dt><dd id="r-verdict">Waiting</dd></div>
+        </dl>
+      </div>
+      <p class="monitor-note">A simulated stream for illustration. The real monitor reads your circuit’s shots the same way.</p>
+    </figure>
   </header>
 
   <main id="main">
-    <section class="hero wrap" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <h1 id="hero-title">Quantum tests that know how noisy the chip is today.</h1>
-        <p class="lede">A fixed pass mark either fails good circuits on a bad-noise day or lets real bugs through on a good one. TempoQ measures the device first, then sets the pass mark for this run.</p>
-        <div class="actions">
-          <a class="button primary" href="/app?demo=ghz-bug">Watch a bug get caught</a>
-          <a class="button" href="/app">Open the console</a>
+    <section id="why" class="why" aria-labelledby="why-title">
+      <div class="wrap why-grid">
+        <div class="why-copy">
+          <h2 id="why-title">Why a fixed pass mark breaks</h2>
+          <p>A quantum program is tested by running it thousands of times and counting how often the right answer comes out. On real hardware that rate drifts with gate errors, readout errors and decoherence. It changes from qubit to qubit and from day to day.</p>
+          <p>So “pass if the right answer comes out 85% of the time” is a guess. Set it high and correct circuits fail. Set it low and broken ones pass. In our simulator runs, a pass mark that ignored live noise failed <strong>99.8%</strong> of correct runs.</p>
+          <p class="method-note">TempoQ is built on the QFA-LTL method: temporal-logic specs checked over windows of shots, grounded in Bhatia &amp; Kumar’s work relating linear temporal logic and quantum finite automata.</p>
         </div>
-        <p class="method-note">Built on the QFA-LTL method: linear temporal logic specs checked over measurement windows, grounded in Bhatia &amp; Kumar’s work relating LTL and quantum finite automata.</p>
-      </div>
 
-      <figure class="explorer" aria-labelledby="explorer-title">
-        <figcaption>
-          <h2 id="explorer-title">Drag the device noise</h2>
-          <p>Same circuit, same spec. Watch which pass mark gets the verdict right.</p>
-        </figcaption>
-        <svg id="plot" viewBox="0 0 560 360" role="img" aria-labelledby="plot-desc">
-          <desc id="plot-desc">Chart of measured target probability against device noise. A fixed pass mark at 0.85 stays flat. TempoQ’s pass mark falls with noise, staying just below the correct circuit and above the buggy one.</desc>
-        </svg>
-        <div class="slider">
-          <label for="eps">Device noise from the probe, ε</label>
-          <input id="eps" type="range" min="0" max="100" value="45" aria-describedby="eps-out">
-          <output id="eps-out" for="eps">0.045</output>
-        </div>
-        <table class="verdicts" aria-live="polite">
-          <caption class="sr">Verdicts at the selected noise level</caption>
-          <thead><tr><th scope="col"></th><th scope="col">Fixed 0.85</th><th scope="col">TempoQ</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Correct circuit</th><td id="v-fc"></td><td id="v-tc"></td></tr>
-            <tr><th scope="row">Buggy circuit</th><td id="v-fb"></td><td id="v-tb"></td></tr>
-          </tbody>
-        </table>
-        <p class="fineprint">Model curves for a small circuit (volume 5, ideal probability 1.0, bug halves it). Ticks on the axis are probe readings from real runs.</p>
-      </figure>
-    </section>
-
-    <section class="problem band" aria-labelledby="problem-title">
-      <div class="wrap two-col">
-        <h2 id="problem-title">Why fixed thresholds break</h2>
-        <div class="prose">
-          <p>A quantum program is tested by running it thousands of times and checking how often the right answer comes out. On today’s hardware, that rate drifts with gate errors, readout errors and decoherence, and it differs from qubit to qubit and from day to day.</p>
-          <p>So “pass if P(answer) &gt; 0.85” is a guess. Set it high and correct circuits fail. Set it low and broken circuits pass. In our simulator runs, a pass mark that ignores live noise failed <strong>99.8%</strong> of correct runs.</p>
-        </div>
+        <figure class="explorer" aria-labelledby="explorer-title">
+          <figcaption>
+            <h3 id="explorer-title">Drag the device noise</h3>
+            <p>Same circuit, same spec. See which pass mark gets the verdict right.</p>
+          </figcaption>
+          <svg id="plot" viewBox="0 0 560 360" role="img" aria-labelledby="plot-desc">
+            <desc id="plot-desc">Measured target probability against device noise. A fixed pass mark at 0.85 stays flat. TempoQ’s pass mark falls with noise, staying just below the correct circuit and above the buggy one.</desc>
+          </svg>
+          <div class="slider">
+            <label for="eps">Device noise from the probe, <i class="math">ε</i></label>
+            <output id="eps-out" for="eps">0.045</output>
+            <input id="eps" type="range" min="0" max="100" value="45">
+          </div>
+          <table class="verdicts" aria-live="polite">
+            <caption class="sr">Verdicts at the selected noise level</caption>
+            <thead><tr><th scope="col"><span class="sr">Circuit</span></th><th scope="col">Fixed 0.85</th><th scope="col">TempoQ</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Correct circuit</th><td id="v-fc"></td><td id="v-tc"></td></tr>
+              <tr><th scope="row">Buggy circuit</th><td id="v-fb"></td><td id="v-tb"></td></tr>
+            </tbody>
+          </table>
+          <p class="fineprint">Model curves for a small circuit (volume 5, ideal probability 1.0, the bug halves it). Ticks on the axis are probe readings from real runs.</p>
+        </figure>
       </div>
     </section>
 
-    <section id="how" class="how wrap" aria-labelledby="how-title">
-      <h2 id="how-title">How a run works</h2>
-      <ol class="steps">
-        <li>
-          <h3>Write the property</h3>
-          <p>State what correct behaviour looks like over time, in a small LTL fragment.</p>
-          <code>G(prob(|1101101101⟩) &gt; 0.5)</code>
-        </li>
-        <li>
-          <h3>Probe the device</h3>
-          <p>A Bell-pair circuit runs on the same backend, 4,096 shots. Its loss gives ε, the noise right now.</p>
-          <code>ε = 1 − fidelity</code>
-        </li>
-        <li>
-          <h3>Set the pass mark</h3>
-          <p>The ideal probability is discounted by ε for each unit of circuit volume, minus a statistical margin.</p>
-          <code>τ = p<sub>ideal</sub>(1 − ε)<sup>V</sup> − margin</code>
-        </li>
-        <li>
-          <h3>Monitor and explain</h3>
-          <p>A temporal monitor reads shots in windows and returns pass or fail, with how far the run sat from τ and what would flip it.</p>
-          <code>PASS: 0.93 against τ = 0.79 (example)</code>
-        </li>
-      </ol>
-      <div class="theory">
-        <h3>Where the logic comes from</h3>
-        <p>Bhatia &amp; Kumar (2020) relate linear temporal logic to quantum finite automata. TempoQ uses that bridge in a form that runs on every test: <code>F</code> (eventually), <code>G</code> (always) and their bounded versions over measured probabilities, compiled to a spec automaton and checked by a windowed runtime monitor.</p>
+    <section id="how" class="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <h2 id="how-title">How a run works</h2>
+        <ol class="steps">
+          <li>
+            <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M10 14h20M10 22h28M10 30h16" /><path d="M32 30l4 4 8-10" class="accent"/></svg>
+            <h3>Write the property</h3>
+            <p>Say what correct looks like over time, in a small temporal logic.</p>
+            <code>G(prob(|1101101101⟩) &gt; 0.5)</code>
+          </li>
+          <li>
+            <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><circle cx="15" cy="24" r="7"/><circle cx="33" cy="24" r="7"/><path d="M22 24h4"/><path d="M6 40h36" class="accent"/></svg>
+            <h3>Probe the device</h3>
+            <p>A Bell-pair circuit runs on the same backend for 4,096 shots. What it loses is the noise right now.</p>
+            <code><i class="math">ε</i> = 1 − fidelity</code>
+          </li>
+          <li>
+            <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 10c10 2 18 10 24 20s8 10 12 10"/><path d="M6 32h36" class="accent dash"/></svg>
+            <h3>Set the pass mark</h3>
+            <p>The ideal probability is discounted by the noise for each unit of circuit volume, minus a statistical margin.</p>
+            <code><i class="math">τ</i> = <i class="math">p</i><sub>ideal</sub>(1 − <i class="math">ε</i>)<sup><i class="math">V</i></sup> − margin</code>
+          </li>
+          <li>
+            <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 38V26M12 38V20M18 38V28M24 38V16M30 38V22M36 38V18M42 38V24"/><path d="M4 22h40" class="accent dash"/></svg>
+            <h3>Monitor and explain</h3>
+            <p>Shots are read in windows. You get pass or fail, how far the run sat from <i class="math">τ</i>, and what would flip it.</p>
+            <code>PASS: 0.93 against <i class="math">τ</i> = 0.79 (example)</code>
+          </li>
+        </ol>
+        <div class="theory">
+          <h3>Where the logic comes from</h3>
+          <p>Bhatia &amp; Kumar (2020) relate linear temporal logic to quantum finite automata. TempoQ uses that bridge in a form cheap enough to run on every test: <code>F</code> (eventually), <code>G</code> (always) and their bounded versions over measured probabilities, compiled to a spec automaton and checked by a windowed runtime monitor.</p>
+        </div>
       </div>
     </section>
 
-    <section id="proof" class="proof band dark" aria-labelledby="proof-title">
+    <section id="proof" class="proof" aria-labelledby="proof-title">
       <div class="wrap">
         <h2 id="proof-title">Tested on real IBM quantum hardware</h2>
-        <p class="proof-intro">24 benchmark circuits (6 algorithms, each correct plus 3 seeded bugs), 5 repetitions, 1,024 shots, run on two IBM quantum computers on 3 December 2026.</p>
+        <p class="proof-intro">24 benchmark circuits (6 algorithms, each correct plus 3 seeded bugs), 5 repetitions of 1,024 shots, run on ibm_marrakesh and ibm_fez on 3 December 2026.</p>
         <div class="figures">
-          <div class="figure">
-            <span class="big">78%</span>
-            <p>of injected bugs caught on both devices (70 of 90 each)</p>
-          </div>
-          <div class="figure">
-            <span class="big">93–100%</span>
-            <p>of alarms were real bugs (93.3% on ibm_marrakesh, 100% on ibm_fez)</p>
-          </div>
-          <div class="figure">
-            <span class="big">0 of 30</span>
-            <p>correct runs failed on ibm_fez (5 of 30 on ibm_marrakesh)</p>
-          </div>
+          <div class="figure"><span class="big">78%</span><p>of injected bugs caught on each device: 70 of 90.</p></div>
+          <div class="figure"><span class="big">93–100%</span><p>of alarms were real bugs: 93.3% on ibm_marrakesh, 100% on ibm_fez.</p></div>
+          <div class="figure"><span class="big">0 / 30</span><p>correct runs failed on ibm_fez (5 of 30 on ibm_marrakesh).</p></div>
         </div>
         <div class="table-wrap">
           <table class="results">
             <caption>Hardware runs with the device-wide probe</caption>
-            <thead><tr><th scope="col"></th><th scope="col">ibm_marrakesh</th><th scope="col">ibm_fez</th></tr></thead>
+            <thead><tr><th scope="col"><span class="sr">Measure</span></th><th scope="col">ibm_marrakesh</th><th scope="col">ibm_fez</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Probe noise ε</th><td>0.032</td><td>0.053</td></tr>
+              <tr><th scope="row">Probe noise <i class="math">ε</i></th><td>0.032</td><td>0.053</td></tr>
               <tr><th scope="row">Bugs caught</th><td>70 / 90</td><td>70 / 90</td></tr>
-              <tr><th scope="row">Bugs caught, where the bug changes the output</th><td>65 / 70 (92.9%)</td><td>65 / 70 (92.9%)</td></tr>
+              <tr><th scope="row">Bugs caught where the bug changes the output</th><td>65 / 70 (92.9%)</td><td>65 / 70 (92.9%)</td></tr>
               <tr><th scope="row">Alarm precision</th><td>93.3%</td><td>100%</td></tr>
               <tr><th scope="row">Correct runs failed</th><td>5 / 30</td><td>0 / 30</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="sim">On the simulator (FakeBrisbane noise, 30 seeds × 3 reps, 8,192 shots): no correct circuit failed and every alarm was a real bug, while 12 of 18 bugs were caught.</p>
+        <p class="sim">On the simulator (FakeBrisbane noise, 30 seeds × 3 reps, 8,192 shots), no correct circuit failed and every alarm was a real bug, while 12 of 18 bugs were caught.</p>
+        <p class="limits" id="limits"><strong>What it can’t see:</strong> TempoQ judges measured outcomes, so a bug that leaves the output distribution unchanged passes. None of the 15 QFT bugs was caught on either device, and with 24 circuits the confidence intervals are still wide.</p>
       </div>
     </section>
 
-    <section id="limits" class="limits wrap" aria-labelledby="limits-title">
-      <h2 id="limits-title">What it can’t see</h2>
-      <p>TempoQ judges measured outcomes, so a bug that leaves the output distribution unchanged passes. None of the 15 QFT bugs was caught on either device. With 24 circuits, the confidence intervals are still wide.</p>
-    </section>
-
-    <section class="cta band" aria-labelledby="cta-title">
+    <section class="try" aria-labelledby="try-title">
       <div class="wrap">
-        <h2 id="cta-title">Try it in the console</h2>
-        <p class="cta-intro">Each demo runs the real verifier on a noisy simulator with a fixed seed, so you get the same verdict every time.</p>
+        <div class="try-head">
+          <h2 id="try-title">Try it in the console</h2>
+          <p>Each demo runs the real verifier on a noisy simulator with a fixed seed, so you get the same verdict every time.</p>
+        </div>
         <ul class="demos">
-          <li><a href="/app?demo=bv-clean"><strong>Clean circuit passes</strong><span>Bernstein–Vazirani under realistic device noise.</span><em class="pass">Passes</em></a></li>
-          <li><a href="/app?demo=bv-attacked"><strong>Injected errors are caught</strong><span>The same circuit with 30% extra gate errors.</span><em class="fail">Fails</em></a></li>
-          <li><a href="/app?demo=ghz-bug"><strong>A real bug is caught</strong><span>A GHZ circuit with a missing CNOT.</span><em class="fail">Fails</em></a></li>
-          <li><a href="/app?demo=ghz-impossible-spec"><strong>An impossible spec is flagged</strong><span>Asking a perfect GHZ for 70% on |111⟩.</span><em class="fail">Fails</em></a></li>
-          <li><a href="/app?demo=bell-forbidden"><strong>Upper-bound property</strong><span>A Bell pair should almost never output |01⟩.</span><em class="pass">Passes</em></a></li>
+          <li><a href="/app?demo=bv-clean"><span class="chip pass">Passes</span><strong>Clean circuit passes</strong><span>Bernstein–Vazirani under realistic device noise.</span></a></li>
+          <li><a href="/app?demo=bv-attacked"><span class="chip fail">Fails</span><strong>Injected errors are caught</strong><span>The same circuit with 30% extra gate errors.</span></a></li>
+          <li><a href="/app?demo=ghz-bug"><span class="chip fail">Fails</span><strong>A real bug is caught</strong><span>A GHZ circuit with a missing CNOT.</span></a></li>
+          <li><a href="/app?demo=ghz-impossible-spec"><span class="chip fail">Fails</span><strong>An impossible spec is flagged</strong><span>Asking a perfect GHZ for 70% on |111⟩.</span></a></li>
+          <li><a href="/app?demo=bell-forbidden"><span class="chip pass">Passes</span><strong>Upper-bound property</strong><span>A Bell pair should almost never output |01⟩.</span></a></li>
         </ul>
-        <a class="button primary big-cta" href="/app">Open the console</a>
+        <div class="final">
+          <p>Bring your own OpenQASM circuit, write a property, and see the verdict with its reasons.</p>
+          <a class="button ink" href="/app">Open the console</a>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="foot wrap">
-    <div>
-      <span class="foot-brand">TempoQ</span>
-      <p>BE capstone, Thapar Institute (TIET), Patiala. Yash Agnihotri, Chirag Bagga, Akshat Aggarwal, Gursimar Singh. Mentor: Dr. Ajay Kumar.</p>
+  <footer class="foot">
+    <div class="wrap foot-grid">
+      <div>
+        <a class="brand" href="/" aria-label="TempoQ home"><svg class="logo" width="52" height="34"><use href="#logo"/></svg><span>TempoQ</span></a>
+        <p>BE capstone, Thapar Institute of Engineering and Technology, Patiala. Yash Agnihotri, Chirag Bagga, Akshat Aggarwal and Gursimar Singh. Mentor: Dr. Ajay Kumar.</p>
+      </div>
+      <nav aria-label="Resources">
+        <a href="/app">Console</a>
+        <a href="/docs">API</a>
+        <a href="https://github.com/RansomnicCase/QFA-LTL">Source code</a>
+      </nav>
     </div>
-    <nav aria-label="Resources">
-      <a href="/app">Console</a>
-      <a href="/docs">API</a>
-      <a href="https://github.com/RansomnicCase/QFA-LTL">Source code</a>
-    </nav>
   </footer>
 </body>
 </html>
