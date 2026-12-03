@@ -11,51 +11,55 @@ TempoQ is organised in five layers with one-way dependencies (Figure~\ref{fig:ar
 \begin{figure}[!htb]
 \centering
 \resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[font=\footnotesize, >={Stealth},
-  comp/.style={draw, rounded corners=2pt, fill=white, align=center, minimum height=0.85cm, text width=2.75cm},
-  layer/.style={draw=#1!60, fill=#1!6, rounded corners=4pt, inner sep=6pt},
-  lab/.style={font=\scriptsize\bfseries, text=#1!70!black, anchor=west}]
-% interface
-\node[comp] (cli) at (0,0) {\texttt{verify.py}\\CLI};
-\node[comp] (web) at (3.4,0) {Web console\\(landing, \texttt{/app})};
-\node[comp] (api) at (6.8,0) {FastAPI\\REST API v1};
-\node[comp] (lib) at (10.2,0) {Python API\\{\scriptsize\texttt{UniversalVerifier}}};
-% spec
-\node[comp] (parse) at (0,-2.5) {LTL parser\\(Lark grammar)};
-\node[comp] (spec) at (3.4,-2.5) {SpecQFABuilder\\monitor DFA};
-% circuit
-\node[comp] (load) at (6.8,-2.5) {Circuit loader\\.qasm / .py / preset};
-\node[comp] (cqfa) at (10.2,-2.5) {CircuitQFA\\exact $p_{\mathrm{ideal}}$};
-% noise / exec
-\node[comp] (probe) at (0,-5.0) {ZKC Bell probe\\$\varepsilon$ (device / layout)};
-\node[comp] (anchor) at (3.4,-5.0) {Threshold strategies\\derived, calibrated, \ldots};
-\node[comp] (sim) at (6.8,-5.0) {SimulatorRunner\\Aer + fake backends};
-\node[comp] (ibm) at (10.2,-5.0) {IBMRunner\\Qiskit Runtime};
-% verdict
-\node[comp] (mon) at (0,-7.5) {TemporalMonitor\\windows $\to$ letters};
-\node[comp] (ver) at (3.4,-7.5) {Verdict logic\\PASS / FAIL};
-\node[comp] (exp) at (6.8,-7.5) {Explainer\\why it passed/failed};
-\node[comp] (rep) at (10.2,-7.5) {Reports, history\\JSON / CSV / MD};
-\begin{scope}[on background layer]
-\node[layer=gray, fit=(cli)(lib)] (L1) {};
-\node[layer=blue, fit=(parse)(spec)] (L2) {};
-\node[layer=green, fit=(load)(cqfa)] (L3) {};
-\node[layer=orange, fit=(probe)(ibm)] (L4) {};
-\node[layer=violet, fit=(mon)(rep)] (L5) {};
-\end{scope}
-\node[lab=gray, anchor=south west] at (L1.north west) {Interface layer};
-\node[lab=blue, anchor=south west] at (L2.north west) {Specification layer};
-\node[lab=green!60!black, anchor=south west] at (L3.north west) {Circuit layer};
-\node[lab=orange, anchor=south west] at (L4.north west) {Noise and execution layer};
-\node[lab=violet, anchor=south west] at (L5.north west) {Verdict and reporting layer};
-\draw[->] (cli) -- (parse); \draw[->] (web) -- (api); \draw[->] (api) -- (lib);
-\draw[->] (parse) -- (spec); \draw[->] (lib) -- (cqfa); \draw[->] (load) -- (cqfa);
-\draw[->] (cqfa) -- (anchor); \draw[->] (probe) -- (anchor);
-\draw[->] (anchor) -- (ver); \draw (sim.south) -- (sim.south |- 0,-6.1); \draw (ibm.south) -- (ibm.south |- 0,-6.1) -- (0.3,-6.1); \draw[->] (0.3,-6.1) -- (mon.north -| 0.3,0);
-\draw (spec.south) -- ++(0,-0.3) -| (1.7,-6.1); \draw[->] (mon) -- (ver); \draw[->] (ver) -- (exp); \draw[->] (exp) -- (rep);
-\node[draw, dashed, rounded corners=3pt, fill=yellow!8, align=center, text width=2.4cm, font=\scriptsize] (h) at (13.6,-3.75) {\textbf{Experiment harness}\\210-circuit suite\\rigorous benchmark\\statistics (bootstrap, McNemar, Holm)\\hardware campaigns};
-\draw[->, dashed] (h.west) -- ++(-0.35,0) |- (ibm.east);
-\draw[->, dashed] (h.west) -- ++(-0.35,0) |- (cqfa.east);
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=5pt]}, line width=0.6pt,
+  comp/.style={draw=#1!55!black, rounded corners=3pt, fill=white, align=center, minimum height=1.2cm, text width=2.9cm, inner sep=3pt},
+  band/.style={draw=none, fill=#1!9, rounded corners=5pt, minimum width=13.0cm, minimum height=1.65cm},
+  tag/.style={fill=#1!65!black, text=white, rounded corners=5pt, align=center, font=\footnotesize\bfseries, minimum width=2.3cm, minimum height=1.65cm, text width=2.1cm},
+  flow/.style={->, draw=black!60},
+  down/.style={->, draw=black!55, line width=1.3pt}]
+% ---- y positions of the five layers
+\def\yA{0}\def\yB{-2.2}\def\yC{-4.4}\def\yD{-6.6}\def\yE{-8.8}
+% ---- bands and layer tags
+\foreach \y/\c/\t in {\yA/gray/Interface, \yB/blue/Specification, \yC/teal/Circuit, \yD/orange/Noise and execution, \yE/violet/Verdict and reporting}{
+  \node[band=\c] at (9.25,\y) {};
+  \node[tag=\c] at (1.25,\y) {\t};
+}
+% ---- interface
+\node[comp=gray] (cli) at (4.45,\yA) {\texttt{verify.py}\\CLI};
+\node[comp=gray] (web) at (7.65,\yA) {Web console\\landing, \texttt{/app}};
+\node[comp=gray] (api) at (10.85,\yA) {FastAPI\\REST API v1};
+\node[comp=gray] (lib) at (14.05,\yA) {Python API\\{\scriptsize\texttt{UniversalVerifier}}};
+% ---- specification
+\node[comp=blue] (parse) at (4.45,\yB) {LTL parser\\Lark grammar};
+\node[comp=blue] (ast) at (7.65,\yB) {Property AST\\$(\mathit{op}, T, \bowtie, t)$};
+\node[comp=blue] (spec) at (10.85,\yB) {SpecQFABuilder\\counter-free DFA};
+% ---- circuit
+\node[comp=teal] (load) at (4.45,\yC) {Circuit loader\\QASM, Python, preset};
+\node[comp=teal] (dec) at (7.65,\yC) {Decomposer\\native gate set};
+\node[comp=teal] (cqfa) at (10.85,\yC) {CircuitQFA\\exact $p_{\mathrm{ideal}}$};
+% ---- noise and execution
+\node[comp=orange] (probe) at (4.45,\yD) {ZKC Bell probe\\device error $\varepsilon$};
+\node[comp=orange] (anchor) at (7.65,\yD) {Threshold strategy\\anchor $\tau$};
+\node[comp=orange] (sim) at (10.85,\yD) {SimulatorRunner\\Aer + fake backends};
+\node[comp=orange] (ibm) at (14.05,\yD) {IBMRunner\\Qiskit Runtime};
+% ---- verdict and reporting
+\node[comp=violet] (mon) at (4.45,\yE) {TemporalMonitor\\windows $\to$ letters};
+\node[comp=violet] (ver) at (7.65,\yE) {Verdict logic\\PASS / FAIL};
+\node[comp=violet] (exp) at (10.85,\yE) {Explainer\\why it passed/failed};
+\node[comp=violet] (rep) at (14.05,\yE) {Reports, history\\JSON / CSV / MD};
+% ---- flow inside each layer (short horizontal arrows only)
+\draw[flow] (web) -- (api); \draw[flow] (api) -- (lib);
+\draw[flow] (parse) -- (ast); \draw[flow] (ast) -- (spec);
+\draw[flow] (load) -- (dec); \draw[flow] (dec) -- (cqfa);
+\draw[flow] (probe) -- (anchor);
+\draw[flow] (mon) -- (ver); \draw[flow] (ver) -- (exp); \draw[flow] (exp) -- (rep);
+% ---- flow between layers (straight arrows down the tag column)
+\foreach \a/\b in {\yA/\yB, \yB/\yC, \yC/\yD, \yD/\yE}{
+  \draw[down] (1.25,\a-0.83) -- (1.25,\b+0.83);
+}
+% ---- experiment harness
+\node[draw=black!45, dashed, rounded corners=5pt, fill=yellow!7, align=center, text width=2.1cm, minimum height=10.45cm, font=\footnotesize] (h) at (17.15,-4.4)
+  {\textbf{Experiment}\\\textbf{harness}\\[10pt]reuses\\every layer\\[10pt]210-circuit\\suite\\[10pt]bootstrap,\\McNemar,\\Holm\\[10pt]IBM\\hardware\\campaigns};
 \end{tikzpicture}}
 \figcap{fig:arch}{System architecture of TempoQ (block diagram)}
 \end{figure}
@@ -69,34 +73,45 @@ The design follows three principles. \textbf{The specification is authoritative}
 \begin{figure}[!htb]
 \centering
 \resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize, >={Stealth},
-  cls/.style={draw, rectangle split, rectangle split parts=3, rectangle split part fill={blue!10,white,white}, align=left, text width=3.3cm, inner sep=2.5pt}]
-\node[cls] (uv) at (0,0) {\textbf{UniversalVerifier}\nodepart{second}backend, shots, seed\\anchor: str\nodepart{third}+ verify(circuit, spec)\\- \_calibrate\_noise\_floor()\\- \_compute\_threshold()};
-\node[cls] (ts) at (5.0,0) {\textbf{\textless\textless abstract\textgreater\textgreater}\\\textbf{ThresholdStrategy}\nodepart{second}name: str\nodepart{third}+ compute\_threshold(circuit, $\varepsilon$, $p$, $N$)};
-\node[cls, text width=2.6cm] (da) at (3.0,-3.3) {\textbf{DerivedAnchor}\nodepart{second}z, min\_floor\nodepart{third}+ bounds()};
-\node[cls, text width=2.6cm] (dr) at (6.0,-3.3) {\textbf{DerivedAnchorRobust}\nodepart{second}$\alpha$, n\_probe\nodepart{third}exact binomial quantile};
-\node[cls, text width=2.6cm] (sc) at (9.0,-3.3) {\textbf{SpecCutpoint}\nodepart{second}spec $t$, $\bowtie$, $f$\nodepart{third}noise-adapted $\tau$};
-\node[cls, text width=3.0cm] (bl) at (9.6,0) {\textbf{Baselines}\nodepart{second}Fixed, Wilson, Hoeffding,\\NoZKC, AdaptiveZKC\nodepart{third}+ compute\_threshold()};
-\node[cls] (tm) at (0,-3.3) {\textbf{TemporalMonitor}\nodepart{second}spec\_qfa, targets, $\tau$, window\nodepart{third}+ process\_trace(shots)\\+ get\_diagnostic()};
-\node[cls] (sq) at (-4.6,-3.3) {\textbf{SpecQFABuilder}\nodepart{second}parsed spec\nodepart{third}+ build(): states, accepting, violating};
-\node[cls] (lt) at (-4.6,0) {\textbf{parse\_ltl()}\nodepart{second}Lark grammar\nodepart{third}$\to$ \{operator, predicate, targets, $\bowtie$, $t$\}};
-\node[cls] (cq) at (-4.6,3.1) {\textbf{CircuitQFA}\nodepart{second}amplitudes: dict, transitions,\\truncation\_error\nodepart{third}+ apply\_gate()\\+ probabilities()};
-\node[cls] (ib) at (0,3.1) {\textbf{IBMRunner}\nodepart{second}service, backend\nodepart{third}+ execute\_benchmark()\\+ run\_probe()};
-\node[cls] (sr) at (5.0,3.1) {\textbf{SimulatorRunner}\nodepart{second}AerSimulator, fake backend\nodepart{third}+ execute\_benchmark()};
-\node[cls] (jr) at (9.6,3.1) {\textbf{IBMJobResult}\nodepart{second}counts, shots, job\_id,\\backend, metadata\nodepart{third}};
-\draw[->] (uv) -- node[above]{uses} (ts);
-\draw[-{Triangle[open]}] (da.north) -- (ts.south);
-\draw[-{Triangle[open]}] (dr.west) -- (da.east);
-\draw[-{Triangle[open]}] (sc.north) -- (ts.south east);
-\draw[-{Triangle[open]}] (bl.west) -- (ts.east);
-\draw[->] (uv) -- node[left]{uses} (tm);
-\draw[->] (tm) -- (sq);
-\draw[->] (uv) -- (lt);
-\draw[->] (sq) -- (lt);
-\draw[->] (uv) -- node[left, pos=0.3]{\ $p_{\mathrm{ideal}}$} (cq);
-\draw[->] (uv) -- node[left]{runs on} (ib);
-\draw[-{Triangle[open]}] (sr.west) -- (ib.east);
-\draw[->] (sr) -- node[above]{returns} (jr);
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=5pt]}, line width=0.55pt,
+  cls/.style={draw=blue!45!black, rectangle split, rectangle split parts=3, rectangle split part fill={blue!10,white,white}, align=left, text width=3.7cm, inner sep=3pt, anchor=north},
+  inh/.style={-{Triangle[open, length=7pt, width=7pt]}},
+  rel/.style={->, draw=black!70},
+  lbl/.style={font=\scriptsize\itshape, text=black!70, fill=white, inner sep=1.5pt}]
+\def\cA{0}\def\cB{5.5}\def\cC{11.0}\def\cD{16.5}
+\def\rA{0}\def\rB{-3.6}\def\rC{-7.6}\def\rD{-10.5}
+% row 1: parsing and execution back ends
+\node[cls] (lt) at (\cA,\rA) {\textbf{parse\_ltl()}\nodepart{second}Lark grammar\nodepart{third}$\to$ operator, predicate,\\\phantom{$\to$} targets $T$, $\bowtie$, $t$};
+\node[cls] (ib) at (\cB,\rA) {\textbf{IBMRunner}\nodepart{second}service, backend\nodepart{third}+ execute\_benchmark()\\+ run\_probe()};
+\node[cls] (sr) at (\cC,\rA) {\textbf{SimulatorRunner}\nodepart{second}AerSimulator, fake backend\nodepart{third}+ execute\_benchmark()};
+\node[cls] (jr) at (\cD,\rA) {\textbf{IBMJobResult}\nodepart{second}counts, shots, job\_id\\backend, metadata\nodepart{third}+ to\_dict()};
+% row 2: orchestrator in the centre
+\node[cls] (cq) at (\cA,\rB) {\textbf{CircuitQFA}\nodepart{second}amplitudes, transitions\\truncation\_error\nodepart{third}+ apply\_gate()\\+ probabilities()};
+\node[cls, rectangle split part fill={blue!22,white,white}] (uv) at (\cB,\rB) {\textbf{UniversalVerifier}\nodepart{second}backend, shots, seed\\anchor: str\nodepart{third}+ verify(circuit, spec)\\- \_calibrate\_noise\_floor()\\- \_compute\_threshold()};
+\node[cls] (ts) at (\cC,\rB) {\textbf{\guillemotleft abstract\guillemotright\ ThresholdStrategy}\nodepart{second}name: str\nodepart{third}+ compute\_threshold(\\\quad circuit, $\varepsilon$, $p$, $N$)};
+\node[cls] (bl) at (\cD,\rB) {\textbf{Baselines}\nodepart{second}Fixed, Wilson, Hoeffding\\NoZKC, AdaptiveZKC\nodepart{third}+ compute\_threshold()};
+% row 3: monitoring and concrete strategies
+\node[cls] (sq) at (\cA,\rC) {\textbf{SpecQFABuilder}\nodepart{second}parsed spec\nodepart{third}+ build(): states,\\\quad accepting, violating};
+\node[cls] (tm) at (\cB,\rC) {\textbf{TemporalMonitor}\nodepart{second}spec\_qfa, targets, $\tau$\\window size\nodepart{third}+ process\_trace(shots)\\+ get\_diagnostic()};
+\node[cls] (da) at (\cC,\rC) {\textbf{DerivedAnchor}\nodepart{second}z, min\_floor\nodepart{third}+ bounds()};
+\node[cls] (sc) at (\cD,\rC) {\textbf{SpecCutpoint}\nodepart{second}spec $t$, $\bowtie$, $f$\nodepart{third}+ noise-adapted $\tau$};
+% row 4
+\node[cls] (dr) at (\cC,\rD) {\textbf{DerivedAnchorRobust}\nodepart{second}$\alpha$, n\_probe\nodepart{third}+ exact binomial quantile};
+% ---- associations (orthogonal, routed through the gaps)
+\def\hA{-0.28}
+\draw[rel] (uv.west |- 0,\rB+\hA) -- node[lbl, above=1pt]{$p_{\mathrm{ideal}}$} (cq.east |- 0,\rB+\hA);
+\draw[rel] (uv.east |- 0,\rB+\hA) -- node[lbl, above=1pt]{uses} (ts.west |- 0,\rB+\hA);
+\draw[rel] (uv.north) -- node[lbl, right=1pt]{runs on} (ib.south);
+\draw[rel] (uv.south) -- node[lbl, right=1pt]{feeds shots} (tm.north);
+\draw[rel] (tm.west |- 0,\rC+\hA) -- node[lbl, above=1pt]{reads DFA} (sq.east |- 0,\rC+\hA);
+\draw[rel] (\cB-1.2,\rB) -- (\cB-1.2,\rB+0.6) -| node[lbl, pos=0.25, above=1pt]{parses spec} (lt.south);
+\draw[rel] (sr.east |- 0,\rA+\hA) -- node[lbl, above=1pt]{returns} (jr.west |- 0,\rA+\hA);
+% ---- inheritance
+\draw[inh] (sr.west |- 0,\rA+\hA) -- (ib.east |- 0,\rA+\hA);
+\draw[inh] (bl.west |- 0,\rB+\hA) -- (ts.east |- 0,\rB+\hA);
+\draw[inh] (da.north) -- (ts.south);
+\draw[inh] (sc.north) |- ($(ts.south)+(0,-0.45)$) -- (ts.south);
+\draw[inh] (dr.north) -- (da.south);
 \end{tikzpicture}}
 \figcap{fig:class}{Class diagram of the TempoQ core library}
 \end{figure}
@@ -106,28 +121,28 @@ The design follows three principles. \textbf{The specification is authoritative}
 \begin{figure}[!htb]
 \centering
 \resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize, >={Stealth}]
-\foreach \x/\n in {0/User, 2.4/Verifier, 4.8/Parser+Monitor, 7.2/CircuitQFA, 9.6/Backend, 12.0/Threshold, 14.4/Explainer} {
-  \node[draw, fill=blue!8, minimum width=2.0cm, minimum height=0.55cm] at (\x,0) {\textbf{\n}};
-  \draw[dashed, gray] (\x,-0.3) -- (\x,-8.6);
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=5pt]}]
+\foreach \x/\n in {0/User, 3.0/Verifier, 6.0/Parser + Monitor, 9.0/CircuitQFA, 12.0/Backend, 15.0/Threshold, 18.0/Explainer} {
+  \node[draw=blue!50!black, rounded corners=2pt, fill=blue!8, minimum width=2.4cm, minimum height=0.65cm] at (\x,0) {\textbf{\n}};
+  \draw[dashed, gray!70] (\x,-0.35) -- (\x,-10.7);
 }
-\newcommand{\msg}[4]{\draw[->] (#1,#3) -- node[above, font=\tiny]{#4} (#2,#3);}
-\newcommand{\ret}[4]{\draw[->, dashed] (#1,#3) -- node[above, font=\tiny]{#4} (#2,#3);}
-\msg{0}{2.4}{-0.8}{verify(circuit, $\varphi$, backend, $N$)}
-\msg{2.4}{4.8}{-1.4}{parse\_ltl($\varphi$)}
-\ret{4.8}{2.4}{-1.9}{$T$, $\bowtie$, $t$, operator; monitor DFA}
-\msg{2.4}{7.2}{-2.5}{compile\_circuit(circuit)}
-\ret{7.2}{2.4}{-3.0}{$p_{\mathrm{ideal}} = \sum_{b\in T}|\langle b|U|0\rangle|^2$}
-\msg{2.4}{9.6}{-3.6}{transpile; run Bell probe (4096 shots)}
-\ret{9.6}{2.4}{-4.1}{$\varepsilon$, compiled $N_{2q}$}
-\msg{2.4}{12.0}{-4.7}{compute\_threshold($\varepsilon$, $p_{\mathrm{ideal}}$, $V$, $N$)}
-\ret{12.0}{2.4}{-5.2}{anchor $\tau$ (fixed before the run)}
-\msg{2.4}{9.6}{-5.8}{execute(circuit, $N$ shots, seed)}
-\ret{9.6}{2.4}{-6.3}{counts / shot record}
-\msg{2.4}{4.8}{-6.9}{process\_trace(windows, $\tau$)}
-\ret{4.8}{2.4}{-7.4}{accept / violate}
-\msg{2.4}{14.4}{-7.9}{explain(report)}
-\ret{2.4}{0}{-8.4}{PASS/FAIL + JSON report + explanation}
+\newcommand{\msg}[4]{\draw[->] (#1,#3) -- node[above=1pt, fill=white, inner sep=1.5pt]{#4} (#2,#3);}
+\newcommand{\ret}[4]{\draw[->, dashed, draw=black!70] (#1,#3) -- node[above=1pt, fill=white, inner sep=1.5pt]{#4} (#2,#3);}
+\msg{0}{3.0}{-1.00}{verify($C$, $\varphi$, $N$)}
+\msg{3.0}{6.0}{-1.70}{parse\_ltl($\varphi$)}
+\ret{6.0}{3.0}{-2.40}{predicate, monitor DFA}
+\msg{3.0}{9.0}{-3.10}{compile\_circuit(circuit)}
+\ret{9.0}{3.0}{-3.80}{$p_{\mathrm{ideal}} = \sum_{b\in T}|\langle b|U|0\rangle|^2$}
+\msg{3.0}{12.0}{-4.50}{transpile; run Bell probe (4096 shots)}
+\ret{12.0}{3.0}{-5.20}{$\varepsilon$, compiled $N_{2q}$}
+\msg{3.0}{15.0}{-5.90}{compute\_threshold($\varepsilon$, $p_{\mathrm{ideal}}$, $V$, $N$)}
+\ret{15.0}{3.0}{-6.60}{anchor $\tau$ (fixed before the run)}
+\msg{3.0}{12.0}{-7.30}{execute(circuit, $N$ shots, seed)}
+\ret{12.0}{3.0}{-8.00}{counts / shot record}
+\msg{3.0}{6.0}{-8.70}{process\_trace($\tau$)}
+\ret{6.0}{3.0}{-9.40}{accept / violate}
+\msg{3.0}{18.0}{-10.10}{explain(report)}
+\ret{3.0}{0}{-10.80}{verdict + report}
 \end{tikzpicture}}
 \figcap{fig:seq}{Sequence diagram of one verification run}
 \end{figure}
@@ -150,7 +165,7 @@ The design follows three principles. \textbf{The specification is authoritative}
 \path[->] (b0) edge[loop above] node {$s$} () (b0) edge node {$u$} (b1) (b1) edge[loop above] node {$s,u$} ();
 \node[below=0.25cm of b0, xshift=0.9cm, font=\small] {(b) $\mathbf{G}\,\pi$};
 \end{scope}
-\begin{scope}[yshift=-2.9cm]
+\begin{scope}[yshift=-3.9cm]
 \node[state, initial, initial text=] (c0) {$q_0$};
 \node[state, right=1.25cm of c0] (c1) {$q_1$};
 \node[right=0.55cm of c1] (cd) {$\cdots$};
@@ -162,7 +177,7 @@ The design follows three principles. \textbf{The specification is authoritative}
   (ck) edge node {$u$} (cv) (ca) edge[loop left] node {$s,u$} () (cv) edge[loop left] node {$s,u$} ();
 \node[below=0.75cm of c1, font=\small] {(c) $\mathbf{F}_{\le k}\,\pi$};
 \end{scope}
-\begin{scope}[xshift=7.4cm, yshift=-2.9cm]
+\begin{scope}[xshift=7.4cm, yshift=-3.9cm]
 \node[state, initial, initial text=, fill=green!12, accepting] (d0) {$q_0$};
 \node[state, right=1.25cm of d0, fill=green!12, accepting] (d1) {$q_1$};
 \node[right=0.55cm of d1] (dd) {$\cdots$};
@@ -181,34 +196,37 @@ The design follows three principles. \textbf{The specification is authoritative}
 \begin{figure}[!htb]
 \centering
 \resizebox{0.96\textwidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize, >={Stealth},
-  proc/.style={draw, circle, fill=blue!6, align=center, minimum size=1.55cm, inner sep=1pt},
-  ext/.style={draw, fill=gray!12, align=center, minimum width=1.8cm, minimum height=0.8cm},
-  store/.style={draw=none, align=center, minimum width=2.4cm, minimum height=0.6cm, path picture={\draw (path picture bounding box.north west) -- (path picture bounding box.north east) (path picture bounding box.south west) -- (path picture bounding box.south east);}}]
-\node[ext] (u) at (0,0) {User};
-\node[proc] (p1) at (3,1.3) {1.0\\Parse\\spec};
-\node[proc] (p2) at (3,-1.3) {2.0\\Compute\\ideal $p$};
-\node[proc] (p3) at (6.3,-1.3) {3.0\\Calibrate\\+ anchor};
-\node[proc] (p4) at (9.6,-1.3) {4.0\\Execute\\circuit};
-\node[proc] (p5) at (9.6,1.3) {5.0\\Monitor\\+ verdict};
-\node[proc] (p6) at (6.3,1.3) {6.0\\Explain\\+ report};
-\node[ext] (b) at (12.8,-1.3) {Backend\\(Aer / IBM)};
-\node[store] (s1) at (6.3,-3.2) {D1 Device characterisation};
-\node[store] (s2) at (3,3.2) {D2 Run history};
-\draw[->] (u) -- node[above, sloped]{property text} (p1);
-\draw[->] (u) -- node[below, sloped]{circuit} (p2);
-\draw[->] (p1) -- node[left]{targets $T$} (p2);
-\draw[->] (p2) -- node[below]{$p$} (p3);
-\draw[->] (s1) -- node[right]{$\hat A,\hat B,\hat\sigma$} (p3);
-\draw[->] (p3) -- node[below]{transpiled circuit} (p4);
-\draw[<->] (p4) -- node[below]{jobs / counts} (b);
-\draw[<->] (p3.south east) to[bend right=35] node[below, pos=0.6]{probe job, $\varepsilon$} (b.south west);
-\draw[->] (p4) -- node[right]{shot windows} (p5);
-\draw[->] (p3) -- node[above, sloped]{$\tau$} (p5);
-\draw[->] (p1.east) -- node[above]{monitor DFA} ++(1.2,0) |- ([yshift=0.3cm]p5.west);
-\draw[->] (p5) -- node[above]{verdict} (p6);
-\draw[->] (p6) -- node[above, sloped]{report + why} (u);
-\draw[->] (p6) -- (s2);
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=5pt]}, line width=0.55pt,
+  flow/.style={->, draw=black!75},
+  lab/.style={font=\footnotesize\itshape, inner sep=2pt},
+  proc/.style={draw=blue!50!black, circle, fill=blue!7, align=center, minimum size=1.8cm, inner sep=1pt},
+  ext/.style={draw, fill=gray!14, align=center, minimum width=1.9cm, minimum height=0.95cm},
+  store/.style={draw=none, fill=yellow!8, align=center, minimum width=3.4cm, minimum height=0.7cm, path picture={\draw (path picture bounding box.north west) -- (path picture bounding box.north east) (path picture bounding box.south west) -- (path picture bounding box.south east);}}]
+\node[ext] (u) at (0,0.5) {User};
+\node[proc] (p1) at (3.8,2.4) {1.0\\Parse\\spec};
+\node[proc] (p2) at (3.8,-1.4) {2.0\\Compute\\ideal $p$};
+\node[proc] (p3) at (8.4,-1.4) {3.0\\Calibrate\\+ anchor};
+\node[proc] (p4) at (13.0,-1.4) {4.0\\Execute\\circuit};
+\node[proc] (p5) at (13.0,2.4) {5.0\\Monitor\\+ verdict};
+\node[proc] (p6) at (17.6,2.4) {6.0\\Explain\\+ report};
+\node[ext] (u2) at (22.4,2.4) {User};
+\node[ext] (b) at (17.6,-1.4) {Backend\\(Aer / IBM)};
+\node[store] (s1) at (8.4,-4.3) {D1\enspace Device characterisation};
+\node[store] (s2) at (17.6,4.7) {D2\enspace Run history};
+\draw[flow] (u) -- node[lab, above, sloped]{property text} (p1);
+\draw[flow] (u) -- node[lab, below, sloped]{circuit} (p2);
+\draw[flow] (p1) -- node[lab, left]{targets $T$} (p2);
+\draw[flow] (p2) -- node[lab, above]{$p$} (p3);
+\draw[flow] (s1) -- node[lab, left]{$\hat A,\hat B,\hat\sigma$} (p3);
+\draw[flow] (p3) -- node[lab, above]{transpiled $C$} (p4);
+\draw[flow, <->] (p4) -- node[lab, above]{jobs / counts} (b);
+\draw[flow, <->] (p3.-50) -- (p3.-50 |- 0,-3.1) -- node[lab, below]{probe job / $\varepsilon$} (b.south |- 0,-3.1) -- (b.south);
+\draw[flow] (p4) -- node[lab, right]{shot windows} (p5);
+\draw[flow] (p3) -- node[lab, above, sloped]{anchor $\tau$} (p5);
+\draw[flow] (p1) -- node[lab, above]{monitor DFA} (p5);
+\draw[flow] (p5) -- node[lab, above]{verdict} (p6);
+\draw[flow] (p6) -- node[lab, above]{report + why} (u2);
+\draw[flow] (p6) -- node[lab, right]{run record} (s2);
 \end{tikzpicture}}
 \figcap{fig:dfd}{Level-1 data-flow diagram of a verification}
 \end{figure}
@@ -219,19 +237,26 @@ The web product has two pages: a landing page at \texttt{/} that explains the id
 
 \begin{figure}[!htb]
 \centering
-\begin{tikzpicture}[font=\scriptsize, >={Stealth}, pg/.style={draw, rounded corners=2pt, fill=blue!6, align=center, text width=2.6cm, minimum height=0.9cm}, sec/.style={draw=gray!60, fill=white, align=center, text width=2.2cm, minimum height=0.6cm}]
-\node[pg] (land) at (0,0) {\textbf{Landing page} \texttt{/}\\Why $\cdot$ How it works $\cdot$ Results};
-\node[pg] (app) at (6,0) {\textbf{Console} \texttt{/app}};
-\node[pg] (demo) at (3,-2.5) {\textbf{Guided demo}\\\texttt{/app?demo=<id>}};
-\node[pg] (docs) at (9.6,0) {\textbf{API docs} \texttt{/docs}};
-\draw[->] (land) -- node[above]{Open the console} (app);
-\draw[->] (land) -- node[left]{Watch a bug get caught} (demo);
-\draw[->] (demo) -- node[right]{auto-runs} (app);
-\draw[->] (app) -- node[above]{API} (docs);
-\foreach \i/\t in {0/Mode: Preset / Custom / Your circuit, 1/Run verification, 2/Why it passed / failed, 3/Circuit trace, 4/History + export} {
-  \node[sec] (s\i) at (3.2+\i*2.35,-3.6) {\t};
-  \draw[->, gray] (app.south) -- (s\i.north);
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=5pt]}, line width=0.55pt,
+  pg/.style={draw=blue!50!black, rounded corners=3pt, fill=blue!7, align=center, text width=3.3cm, minimum height=1.1cm},
+  sec/.style={draw=gray!60, rounded corners=2pt, fill=white, align=center, text width=2.3cm, minimum height=0.95cm},
+  lab/.style={font=\footnotesize\itshape, fill=white, inner sep=1.5pt}]
+\node[pg] (land) at (0,0) {\textbf{Landing page} \texttt{/}\\why, how, results};
+\node[pg] (app) at (6.2,0) {\textbf{Console} \texttt{/app}};
+\node[pg] (docs) at (12.4,0) {\textbf{API docs} \texttt{/docs}};
+\node[pg] (demo) at (3.1,-2.1) {\textbf{Guided demo}\\\texttt{/app?demo=<id>}};
+\draw[->] (land) -- node[lab, above=2pt]{open the console} (app);
+\draw[->] (app) -- node[lab, above=2pt]{API reference} (docs);
+\draw[->] (land.south) |- node[lab, pos=0.25, left=2pt]{watch a bug} (demo.west);
+\draw[->] (demo.east) -| node[lab, pos=0.25, below=2pt]{auto-runs} ($(app.south)+(-0.6,0)$);
+\foreach \i/\t in {0/Mode: preset or custom, 1/Run verification, 2/Why it passed, 3/Circuit trace, 4/History and export} {
+  \node[sec] (s\i) at (1.0+\i*2.85,-4.4) {\t};
 }
+\begin{scope}[on background layer]
+\node[draw=gray!60, dashed, rounded corners=4pt, fill=gray!5, fit=(s0)(s4), inner sep=7pt] (grp) {};
+\end{scope}
+\node[font=\footnotesize\bfseries, anchor=south west, text=gray!60!black] at (grp.north west) {Sections of the console};
+\coordinate (xg) at ($(app.south)+(0.6,0)$); \draw[->] (xg) -- (xg |- grp.north);
 \end{tikzpicture}
 \figcap{fig:uimap}{Navigation map of the web product}
 \end{figure}

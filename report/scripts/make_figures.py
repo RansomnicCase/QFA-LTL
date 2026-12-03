@@ -108,13 +108,14 @@ nb = np.median(G[:, 1])
 ax.plot(gg, (1 - eps) ** gg, color=INK, ls=":", lw=1.4, label=f"Bell loss charged per compiled gate (ε={eps:.3f})")
 ax.plot(gg, (1 - ge) ** gg * (1 - ro) ** nb, color=ORANGE, ls="--", lw=1.4, label="Differential probe (gate + readout)")
 ax.plot(gg, np.exp(beta[0] * gg + beta[1] * nb), color=BLUE, lw=1.8, label=f"Fitted survival model ({-beta[0]*100:.2f}%/gate, {-beta[1]*100:.2f}%/bit)")
-for f in fams:
-    ax.scatter([], [], s=14, color=fam_col[f], label=f)
+fam_handles = [ax.scatter([], [], s=18, color=fam_col[f]) for f in fams]
 ax.set_ylim(0, 1.1); ax.set_xlim(0, gg.max())
 ax.set_xlabel("Two-qubit gates after transpilation to FakeBrisbane"); ax.set_ylabel("Observed / ideal target mass")
 ax.grid(True, zorder=0)
 h, l = ax.get_legend_handles_labels()
-ax.legend(h, l, fontsize=6.8, ncol=2, loc="lower left", frameon=True, framealpha=0.92, edgecolor="none")
+fig.legend(h, l, fontsize=7.5, ncol=1, loc="upper center", bbox_to_anchor=(0.5, -0.0), frameon=False)
+ax.legend(fam_handles, fams, title="Family", title_fontsize=7.5, fontsize=7.5, loc="center left",
+          bbox_to_anchor=(1.01, 0.5), frameon=False, handletextpad=0.3)
 save(fig, "fig_survival")
 print("fit beta", beta, "eps", eps, "gate", ge, "ro", ro, "n", len(s_all))
 
@@ -144,8 +145,13 @@ for ax, idx, title, den in [(axes[0], 0, "Correct circuits passed (of 5 runs)", 
     a = [mar[f][idx] / den for f in hw_f]; b = [fez[f][idx] / den for f in hw_f]
     ax.bar(x - w/2, a, w*0.92, color=BLUE, label="ibm_marrakesh", zorder=3)
     ax.bar(x + w/2, b, w*0.92, color=ORANGE, label="ibm_fez", zorder=3)
-    ax.set_xticks(x, hw_f); ax.set_title(title); ax.grid(True, axis="y", zorder=0); ax.set_ylim(0, 1.1)
-axes[0].set_ylabel("Fraction"); axes[0].legend(frameon=False, loc="lower left", fontsize=7.5)
+    for xi, v in zip(list(x - w/2) + list(x + w/2), a + b):
+        if v == 0: ax.text(xi, 0.02, "0", ha="center", va="bottom", fontsize=7, color=INK)
+    ax.set_xticks(x, hw_f); ax.set_title(title, pad=4); ax.grid(True, axis="y", zorder=0); ax.set_ylim(0, 1.05)
+axes[0].set_ylabel("Fraction")
+h, l = axes[0].get_legend_handles_labels()
+fig.legend(h, l, ncol=2, loc="lower center", bbox_to_anchor=(0.5, 1.0), frameon=False, fontsize=8,
+           handlelength=1.2, columnspacing=1.8)
 save(fig, "fig_hardware")
 
 # ---- 7. layout-aware probe negative result ----------------------------------------
