@@ -19,3 +19,6 @@ outputs/experiments/*.json
 dist/
 build/
 *.egg-info/
+
+# Local-testing job manifests (real-hardware manifests are kept)
+outputs/ibm_runs/fake_*
