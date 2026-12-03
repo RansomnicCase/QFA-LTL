@@ -78,24 +78,54 @@ def tvd(p: Dict[str, float], q: Dict[str, float]) -> float:
     return 0.5 * sum(abs(p.get(k, 0.0) - q.get(k, 0.0)) for k in keys)
 
 
-def build_suite():
-    """Return (circuits, spec) where spec holds per-circuit oracle metadata."""
-    circuits = BenchmarkSuite.generate_all()
+def select_targets_ties(dist: Dict[str, float], rel: float = 0.5) -> List[str]:
+    """All states within `rel` of the modal probability (GHZ poles, QAOA cuts)."""
+    pmax = max(dist.values())
+    return sorted(k for k, v in dist.items() if v >= rel * pmax - 1e-12)
+
+
+def build_suite(suite: str = "original"):
+    """Return (circuits, spec) where spec holds per-circuit oracle metadata.
+
+    suite='original': the 24 hand-written circuits (as in PR #4).
+    suite='expanded': see expanded_suite.py (37 correct programs, 173 mutants).
+    """
+    if suite == "expanded":
+        from .expanded_suite import build_expanded_circuits
+        circuits, meta = build_expanded_circuits()
+    elif suite == "original":
+        from .benchmarks import mutant_class
+        circuits = BenchmarkSuite.generate_all()
+        meta = {n: {"program": n.split("_")[0], "family": n.split("_")[0],
+                    "origin": "handwritten", "mutant_class": mutant_class(n), "mutation": None}
+                for n in circuits}
+    else:
+        raise ValueError(suite)
     ideal = {name: ideal_distribution(qc) for name, qc in circuits.items()}
     spec = {}
-    algos = sorted({n.split("_")[0] for n in circuits})
+    programs = sorted({n.split("_")[0] for n in circuits})
     targets = {}
-    for a in algos:
-        targets[a] = select_targets(a, ideal[f"{a}_correct"])
+    for a in programs:
+        d = ideal[f"{a}_correct"]
+        targets[a] = select_targets(a, d) if suite == "original" else select_targets_ties(d)
     for name, qc in circuits.items():
         a = name.split("_")[0]
-        is_buggy = not name.endswith("_correct")
+        cls = meta[name]["mutant_class"]
+        # 'equivalent' mutants are not bugs; they are scored separately.
+        is_buggy = cls not in ("correct", "equivalent")
         t = targets[a]
         d = tvd(ideal[name], ideal[f"{a}_correct"])
+        n_bits = len(next(iter(ideal[name])))
         spec[name] = {
             "algo": a,
+            "family": meta[name]["family"],
+            "origin": meta[name]["origin"],
+            "mutant_class": cls,
+            "mutation": meta[name]["mutation"],
+            "is_correct": cls == "correct",
             "is_buggy": is_buggy,
             "targets": t,
+            "n_bits": n_bits,
             "p_ideal": sum(ideal[name].get(s, 0.0) for s in t),
             "tvd_from_correct": d,
             "detectable": (not is_buggy) or d > TVD_DETECTABLE,
@@ -138,27 +168,72 @@ def zkc_probe(sim, backend, seed: int, shots: int = 4096) -> float:
     return float(max(0.001, 1.0 - fid))
 
 
+def _coupled_pair(backend, mapped: List[int]) -> List[int]:
+    edges = list(backend.coupling_map.get_edges())
+    ms = set(mapped)
+    for a, b in edges:
+        if a in ms and b in ms:
+            return [a, b]
+    for a, b in edges:
+        if a == mapped[0] or b == mapped[0]:
+            return [a, b]
+    return list(edges[0])
+
+
+def differential_probe(sim, backend, pair: List[int], seed: int, shots: int = 4096) -> dict:
+    """Bell loss with 1 and 3 CNOTs on a coupled physical pair.
+    L1 ~ e_g + 2r, L3 ~ 3e_g + 2r  =>  e_g = (L3-L1)/2, r = (L1-e_g)/2."""
+    from qiskit import QuantumCircuit, transpile
+    loss = {}
+    for n_cx in (1, 3):
+        qc = QuantumCircuit(2)
+        qc.h(0)
+        for _ in range(n_cx):
+            qc.cx(0, 1)
+            qc.barrier()
+        qc.measure_all()
+        tq = transpile(qc, backend, initial_layout=list(pair), optimization_level=0,
+                       seed_transpiler=_sub_seed(seed, pair[0], pair[1], n_cx))
+        c = sim.run(tq, shots=shots, seed_simulator=_sub_seed(seed, pair[0], pair[1], n_cx, 1)
+                    ).result().get_counts()
+        c = {k.replace(" ", ""): v for k, v in c.items()}
+        loss[n_cx] = 1.0 - (c.get("00", 0) + c.get("11", 0)) / shots
+    e_g = max(0.0, (loss[3] - loss[1]) / 2)
+    r = max(0.0, (loss[1] - e_g) / 2)
+    return {"L1": loss[1], "gate_error": e_g, "readout_error": r}
+
+
 def simulate_seed(args) -> dict:
     """Worker: run every circuit `reps` times for each shot budget under one seed."""
-    seed, shots_list, reps, backend_name, only_correct = args
+    seed, shots_list, reps, backend_name, only_correct = args[:5]
+    suite = args[5] if len(args) > 5 else "original"
     from qiskit import transpile
     from qiskit_aer import AerSimulator
 
-    circuits, spec = build_suite()
+    circuits, spec = build_suite(suite)
     backend = _backend(backend_name)
     sim = AerSimulator.from_backend(backend)
     eps = zkc_probe(sim, backend, seed)
+    probes: Dict[tuple, dict] = {}
     runs = []
     for ci, (name, qc) in enumerate(sorted(circuits.items())):
-        if only_correct and spec[name]["is_buggy"]:
+        if only_correct and not spec[name]["is_correct"]:
             continue
         for rep in range(reps):
             tq = transpile(qc, sim, seed_transpiler=_sub_seed(seed, ci, rep, 0))
+            layout = tq.layout.final_index_layout() if tq.layout else list(range(qc.num_qubits))
+            pair = tuple(_coupled_pair(backend, list(layout[:qc.num_qubits])))
+            if pair not in probes:
+                probes[pair] = differential_probe(sim, backend, list(pair), seed)
+            pr = probes[pair]
+            n2q_t = count_2q_gates(tq)
             for shots in shots_list:
                 res = sim.run(tq, shots=shots,
                               seed_simulator=_sub_seed(seed, ci, rep, shots)).result()
                 runs.append({"seed": seed, "circuit": name, "rep": rep, "shots": shots,
-                             "metric": metric(res.get_counts(), spec[name]["targets"])})
+                             "metric": metric(res.get_counts(), spec[name]["targets"]),
+                             "n_2q_transpiled": n2q_t, "gate_error": pr["gate_error"],
+                             "readout_error": pr["readout_error"]})
     return {"seed": seed, "eps": eps, "runs": runs}
 
 
@@ -184,10 +259,11 @@ class _Circ:
         return self._ops
 
 
-STRATEGIES = ["derived", "adaptive_zkc", "no_zkc", "fixed",
+STRATEGIES = ["derived", "derived_diff", "adaptive_zkc", "no_zkc", "fixed",
               "hoeffding", "wilson", "golden_pi"]
 STRATEGY_LABELS = {
     "derived": "Derived anchor (ours)",
+    "derived_diff": "Differential-probe anchor (ablation)",
     "adaptive_zkc": "Heuristic anchor (CLI, legacy)",
     "no_zkc": "No-ZKC ablation",
     "fixed": "Fixed 0.15",
@@ -241,10 +317,31 @@ def model_thresholds(circuits: dict, spec: dict, eps: float, shots: int) -> Dict
     return out
 
 
+def diff_probe_threshold(run: dict, spec_c: dict, spec_ref: dict, z: float = 1.645) -> float:
+    """Noise-adapted target-mass cut-point from the differential probe.
+
+    Survival f = (1-e_g)^{#2q in the transpiled circuit} * (1-r)^{n_bits}
+    (thresholds.probe_fidelity), then the global-depolarizing expectation of
+    the correct program's target mass, q = f*p_ideal + (1-f)*|T|/2^n, minus a
+    one-sided normal margin (5%) and a continuity term. It uses only the
+    ideal oracle, the probe and the transpiled gate count of the run being
+    judged: no reference runs of the circuit itself.
+    """
+    from ..thresholds import probe_fidelity
+    n = int(run["shots"])
+    f = probe_fidelity(run["n_2q_transpiled"], spec_ref["n_bits"],
+                       run["gate_error"], run["readout_error"])
+    u = len(spec_ref["targets"]) / 2 ** spec_ref["n_bits"]
+    q = f * spec_ref["p_ideal"] + (1 - f) * u
+    p = min(1 - 1e-9, max(1e-9, q))
+    return float(max(0.0, q - z * np.sqrt(p * (1 - p) / n) - 0.5 / n))
+
+
 def score(test: List[dict], cal_runs: List[dict], circuits: dict, spec: dict,
           shots_list: Sequence[int]) -> List[dict]:
     """Attach a verdict for every (run, strategy). Pass iff metric > threshold."""
     cal = {s: calibration_thresholds(cal_runs, spec, s) for s in shots_list}
+    spec_correct = {v["algo"]: v for k, v in spec.items() if v.get("is_correct", k.endswith("_correct"))}
     records = []
     for seed_block in test:
         eps = seed_block["eps"]
@@ -252,12 +349,14 @@ def score(test: List[dict], cal_runs: List[dict], circuits: dict, spec: dict,
         for r in seed_block["runs"]:
             a = spec[r["circuit"]]["algo"]
             th_all = {**mt[r["shots"]], **cal[r["shots"]]}
+            th_all["derived_diff"] = {a: diff_probe_threshold(r, spec[r["circuit"]], spec_correct[a])}
             for strat in STRATEGIES:
                 th = th_all[strat][a]
                 records.append({
                     **r, "eps": eps, "strategy": strat, "threshold": float(th),
                     "failed": not (r["metric"] > th),
                     "is_buggy": spec[r["circuit"]]["is_buggy"],
+                    "mutant_class": spec[r["circuit"]].get("mutant_class"),
                     "detectable": spec[r["circuit"]]["detectable"],
                 })
     return records
