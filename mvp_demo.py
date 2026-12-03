@@ -1,10 +1,10 @@
-"""MVP demo for QFA-LTL
+"""MVP demo for TempoQ
 Run with: py -3 mvp_demo.py
 """
 import sys
 from pathlib import Path
 
-print("QFA-LTL MVP Demo")
+print("TempoQ MVP Demo")
 print("Run with the Windows py launcher: py -3 mvp_demo.py")
 
 # Basic smoke test

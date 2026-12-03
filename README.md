@@ -1,6 +1,6 @@
-# QFA-LTL: Noise-Adaptive Statistical Verification for NISQ Executions
+# TempoQ: Noise-Adaptive Statistical Verification for NISQ Executions
 
-QFA-LTL is a research framework for **testing noisy quantum circuit executions against temporal statistical specifications**. It synthesizes adaptive pass/fail oracles from a calibration probe (ZKC), a volume-based noise anchor, and Linear Temporal Logic (LTL) properties evaluated over measurement windows — then characterizes which circuit faults are detectable from measurement statistics alone.
+TempoQ (built on the QFA-LTL method: quantum finite automata + linear temporal logic) is a research framework for **testing noisy quantum circuit executions against temporal statistical specifications**. It synthesizes adaptive pass/fail oracles from a calibration probe (ZKC), a volume-based noise anchor, and Linear Temporal Logic (LTL) properties evaluated over measurement windows — then characterizes which circuit faults are detectable from measurement statistics alone.
 
 **Positioning note.** This is *not* on-chip verification (no ancilla automata, no mid-circuit measurement). All verification machinery runs classically: the automaton compiler is exact statevector tracking, and the LTL monitor consumes measurement histograms. The research contribution is the *noise-adaptive statistical oracle*: deciding whether a circuit's **measured behavior** satisfies a temporal specification under real device noise — the question classical equivalence checking (ideal unitary correctness) does not answer.
 
@@ -84,7 +84,7 @@ verify.py
 ## Project Structure
 
 ```
-qfa_ltl_project/
+QFA-LTL/
 ├── verify.py                 # CLI entry point (spec-driven verification)
 ├── run_benchmarks.py         # 24-circuit benchmark suite runner (seeded)
 ├── run_comparison_study.py   # Adaptive-vs-fixed threshold study
@@ -119,7 +119,7 @@ A FastAPI-powered **Verification Console** ships in `webapp/`. One HTML shell (`
 python3 -m uvicorn webapp.app:app --host 127.0.0.1 --port 8001
 ```
 
-Open **http://127.0.0.1:8001/** and pick a preset circuit (GHZ, BV-10, QPE, 7-qubit stress), then click **Run verification**.
+Open **http://127.0.0.1:8001/** for the TempoQ landing page (problem, method, hardware results, links into each guided demo). The console itself lives at **http://127.0.0.1:8001/app**: pick a preset circuit (GHZ, BV-10, QPE, 7-qubit stress), then click **Run verification**. `/app?demo=<scenario id>` runs a guided demo on load, and older console links such as `/?api=...` redirect to `/app`.
 
 What the console does:
 - **Real example circuits** from `examples/` — GHZ, Bernstein–Vazirani, phase estimation, adversarial ansatz.
@@ -140,7 +140,7 @@ docker compose up        # then open http://localhost:8001
 - **Run history and export**: runs are saved with an ID; list, reopen, delete, and download them as Markdown, JSON or CSV.
 - **Demo scenarios**: five seeded one-click stories (clean pass, injected errors caught, real bug caught, impossible spec flagged, upper-bound property).
 - **Bring your own circuit**: paste OpenQASM 2.0 (up to 12 qubits) and preview its ideal output before running.
-- Drop-in for the current console: open `http://127.0.0.1:8001/?api=/api/v1/runs` to save every console run to history.
+- Drop-in for the current console: open `http://127.0.0.1:8001/app?api=/api/v1/runs` to save every console run to history.
 
 ---
 
@@ -155,8 +155,8 @@ docker compose up        # then open http://localhost:8001
 ### Clone and Configure
 
 ```bash
-git clone https://github.com/RansomnicCase/QFA-LTL-.git
-cd qfa_ltl_project
+git clone https://github.com/RansomnicCase/QFA-LTL.git
+cd QFA-LTL
 
 # Recommended: editable install (makes `qfa_verify` importable everywhere)
 pip install -e .
@@ -261,7 +261,7 @@ Not claimed: on-chip quantum automata verification, post-classical-scale verific
 
 If you utilize this framework in your research, please cite:
 
-> Agnihotri, Y. (2026). *QFA-LTL: Hardware-Aware Temporal Verification for NISQ Systems.*
+> Agnihotri, Y. (2026). *TempoQ (QFA-LTL): Hardware-Aware Temporal Verification for NISQ Systems.*
 
 ---
 

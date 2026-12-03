@@ -636,7 +636,16 @@ api(`${API}/catalog`).then(catalog => {
   }
   SCENARIOS = catalog.scenarios ?? [];
   paintDemos();
+  runRequestedDemo();
 }).catch(() => paintDemos());
+
+// /app?demo=<scenario id> (linked from the landing page) runs that demo once.
+function runRequestedDemo() {
+  const id = params.get('demo');
+  const scenario = SCENARIOS.find(item => item.id === id);
+  if (!scenario || pending) return;
+  submit({ scenario: id }, `Demo · ${scenario.title}`);
+}
 
 api(`${API}/health`).then(health => {
   document.querySelector('#engine-info').textContent =

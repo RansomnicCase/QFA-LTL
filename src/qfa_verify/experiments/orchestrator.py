@@ -126,7 +126,7 @@ class SafetyOrchestrator:
             strategy = get_strategy(strategy)
         
         print("="*60)
-        print(f"🚀 STARTING QFA-LTL EXPERIMENT SUITE")
+        print(f"🚀 STARTING TempoQ EXPERIMENT SUITE")
         print(f"   Strategy: {strategy.name} | Hold-out: {holdout_fraction:.0%} | Gray: {gray_margin:.0%} | Seed: {self.seed}")
         print("="*60)
         

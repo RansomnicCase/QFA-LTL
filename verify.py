@@ -36,7 +36,7 @@ def load_circuit(file_path):
         raise ValueError(f"Unsupported format '{ext}'. Use .qasm or .py")
 
 def main():
-    parser = argparse.ArgumentParser(description="QFA-LTL Production Verifier")
+    parser = argparse.ArgumentParser(description="TempoQ Production Verifier")
     parser.add_argument("--circuit", required=True, help="Path to .qasm or .py file")
     parser.add_argument("--spec", required=True, help="LTL Property (e.g. 'F(prob(|11>) > 0.85)')")
     parser.add_argument("--metric", choices=['probability', 'parity', 'expectation'], 
@@ -80,7 +80,7 @@ def main():
 
         # 4. Formatted Output for Research Results
         print("\n" + "═"*55)
-        print(f" 🛡️  QFA-LTL UNIVERSAL VERIFICATION REPORT")
+        print(f" 🛡️  TempoQ UNIVERSAL VERIFICATION REPORT")
         print("═"*55)
         print(f" CIRCUIT:      {args.circuit}")
         print(f" BACKEND:      {args.backend}")

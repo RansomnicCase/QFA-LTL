@@ -14,7 +14,7 @@ qc.measure_all()
 ltl_specification = "F(prob('111') > 0.7)"
 
 # 3. Use the one-line API we created in __init__.py
-print("--- Starting QFA-LTL Verification ---")
+print("--- Starting TempoQ Verification ---")
 try:
     # This runs the Adaptive Safety Anchor and checking logic
     verdict = qfa_verify.verify(qc, ltl_specification, backend="fake_brisbane")

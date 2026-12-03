@@ -1,5 +1,5 @@
 #!/bin/bash
-# stress_test.sh: Benchmarking QFA-LTL Robustness Boundary
+# stress_test.sh: Benchmarking TempoQ Robustness Boundary
 
 # Ensure output directory exists
 mkdir -p outputs

@@ -1,4 +1,4 @@
-# QFA-LTL Console API v1
+# TempoQ Console API v1
 
 Backend endpoints that turn the Verification Console into a product: verdict
 explanations, run history, exports, curated demo scenarios and pasted OpenQASM
@@ -30,7 +30,7 @@ Interactive API docs: `http://localhost:8001/docs`.
 already reads its endpoint from the URL, so this works today with no UI change:
 
 ```
-http://localhost:8001/?api=/api/v1/runs
+http://localhost:8001/app?api=/api/v1/runs
 ```
 
 Every run made that way is saved to history and gets an `id` and an

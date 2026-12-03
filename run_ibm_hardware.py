@@ -1,4 +1,4 @@
-"""Run the QFA-LTL benchmark suite on real IBM Quantum hardware.
+"""Run the TempoQ benchmark suite on real IBM Quantum hardware.
 
 Credentials: pass --token, or save an account once with
     python -c "from qiskit_ibm_runtime import QiskitRuntimeService as S; S.save_account(channel='ibm_quantum_platform', token='<API key>', instance='<CRN>', set_as_default=True)"

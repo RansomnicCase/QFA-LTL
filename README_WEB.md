@@ -1,4 +1,4 @@
-Web UI for QFA-LTL Demo
+Web UI for TempoQ Demo
 
 Quick start (after installing dev requirements):
 
