@@ -237,47 +237,21 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 })();
 
 /* ---------------------------------------------------------------- cover art */
-// The hero's warped grid (a gravity well under the sphere) and prismatic burst,
-// drawn once as SVG so they stay crisp at any size and cost nothing to animate.
+// The hero is alive: a Bloch sphere revolving on a tilted axis with its state
+// vector precessing, a neon spacetime grid flowing toward the viewer and
+// breathing into a well, and a slowly turning prismatic burst. One loop drives
+// all three and stops when the hero is off screen or motion is reduced.
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
   const mk = (name, attrs, parent) => {
     const n = document.createElementNS(NS, name);
     for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-    parent.appendChild(n); return n;
+    if (parent) parent.appendChild(n);
+    return n;
   };
+  const f1 = v => v.toFixed(1);
 
-  const well = document.getElementById('well');
-  if (well) {
-    const W = 1600, H = 520, horizon = 30, cx = 0.44, camH = 1.25, focal = 640;
-    const defs = mk('defs', {}, well);
-    const grad = mk('linearGradient', { id: 'neon', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-    [['0', '#ff3d1f', '.35'], ['.45', '#ff6a1a', '.85'], ['.8', '#ffb000', '1'], ['1', '#ffe27a', '1']]
-      .forEach(([o, c, a]) => mk('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, grad));
-    const glow = mk('filter', { id: 'glow', x: '-10%', y: '-10%', width: '120%', height: '120%' }, defs);
-    mk('feGaussianBlur', { stdDeviation: 3.2, result: 'b' }, glow);
-    const merge = mk('feMerge', {}, glow);
-    mk('feMergeNode', { in: 'b' }, merge); mk('feMergeNode', { in: 'SourceGraphic' }, merge);
-
-    // Plane y = 0 seen from height camH; a Gaussian well at (wx, wz) dips it.
-    const wx = 1.9, wz = 3.4;
-    const depthOf = (x, z) => -2.1 * Math.exp(-((x - wx) ** 2 + (z - wz) ** 2) / 2.2);
-    const project = (x, z) => {
-      const y = depthOf(x, z);
-      const s = focal / z;
-      return [W / 2 + x * s, horizon + (camH - y) * s * 0.62];
-    };
-    const g = mk('g', { fill: 'none', stroke: 'url(#neon)', 'stroke-width': 1.3, filter: 'url(#glow)' }, well);
-    const line = pts => mk('path', { d: pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('') }, g);
-    for (let z = 1.15; z <= 9; z *= 1.09) {
-      const pts = []; for (let x = -9; x <= 9; x += 0.08) pts.push(project(x, z)); line(pts);
-    }
-    for (let x = -9; x <= 9.01; x += 0.36) {
-      const pts = []; for (let z = 1.15; z <= 9; z += 0.06) pts.push(project(x, z)); line(pts);
-    }
-    g.setAttribute('transform', 'translate(0 -40)');
-  }
-
+  /* ---- burst (static geometry; CSS turns and pulses it) ---- */
   const burst = document.getElementById('burst');
   if (burst) {
     const colors = ['#ff3d9a', '#ff7a1a', '#ffd84a', '#fff3dc', '#7dffb0', '#3de0ff', '#8b6cff', '#ffb000'];
@@ -287,19 +261,189 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
     const halo = mk('radialGradient', { id: 'halo' }, defs);
     [['0', '#fff3dc', '.55'], ['.2', '#ffb000', '.25'], ['.5', '#ff3d9a', '.08'], ['1', '#000', '0']]
       .forEach(([o, c, a]) => mk('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, halo));
-    mk('circle', { r: 420, fill: 'url(#halo)' }, burst);
-    const g = mk('g', { filter: 'url(#soft)', 'stroke-linecap': 'round' }, burst);
+    mk('circle', { r: 420, fill: 'url(#halo)', class: 'halo' }, burst);
+    const rays = mk('g', { filter: 'url(#soft)', 'stroke-linecap': 'round', class: 'rays' }, burst);
     let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 64; i++) {
       const a = rnd() * Math.PI * 2, r0 = 40 + rnd() * 50, r1 = 160 + rnd() * 300;
-      mk('line', { x1: Math.cos(a) * r0, y1: Math.sin(a) * r0, x2: Math.cos(a) * r1, y2: Math.sin(a) * r1,
-        stroke: colors[i % colors.length], 'stroke-width': 1 + rnd() * 3.5, 'stroke-opacity': 0.25 + rnd() * 0.5 }, g);
+      const ray = mk('line', { x1: Math.cos(a) * r0, y1: Math.sin(a) * r0, x2: Math.cos(a) * r1, y2: Math.sin(a) * r1,
+        stroke: colors[i % colors.length], 'stroke-width': 1 + rnd() * 3.5, 'stroke-opacity': 0.25 + rnd() * 0.5 }, rays);
+      ray.style.animationDelay = `${(-rnd() * 5).toFixed(2)}s`;
     }
-    for (let i = 0; i < 40; i++) {
+    const stars = mk('g', { class: 'stars' }, burst);
+    for (let i = 0; i < 46; i++) {
       const a = rnd() * Math.PI * 2, r = 120 + rnd() * 360;
-      mk('circle', { cx: Math.cos(a) * r, cy: Math.sin(a) * r, r: 0.8 + rnd() * 1.8, fill: '#fff3dc', 'fill-opacity': 0.4 + rnd() * 0.5 }, burst);
+      const st = mk('circle', { cx: Math.cos(a) * r, cy: Math.sin(a) * r, r: 0.8 + rnd() * 1.8, fill: '#fff3dc' }, stars);
+      st.style.animationDelay = `${(-rnd() * 4).toFixed(2)}s`;
+      st.style.animationDuration = `${(2.5 + rnd() * 3).toFixed(2)}s`;
     }
   }
+
+  /* ---- grid well ---- */
+  const well = document.getElementById('well');
+  let drawGrid = () => {};
+  if (well) {
+    const W = 1600, horizon = 30, camH = 1.25, focal = 640, wx = 1.9, wz = 3.4;
+    const defs = mk('defs', {}, well);
+    const grad = mk('linearGradient', { id: 'neon', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    [['0', '#ff3d1f', '.35'], ['.45', '#ff6a1a', '.85'], ['.8', '#ffb000', '1'], ['1', '#ffe27a', '1']]
+      .forEach(([o, c, a]) => mk('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, grad));
+    const glow = mk('filter', { id: 'glow', x: '-10%', y: '-10%', width: '120%', height: '120%' }, defs);
+    mk('feGaussianBlur', { stdDeviation: 3.2, result: 'b' }, glow);
+    const merge = mk('feMerge', {}, glow);
+    mk('feMergeNode', { in: 'b' }, merge); mk('feMergeNode', { in: 'SourceGraphic' }, merge);
+    const g = mk('g', { fill: 'none', stroke: 'url(#neon)', 'stroke-width': 1.3, filter: 'url(#glow)', transform: 'translate(0 -40)' }, well);
+    const across = mk('path', {}, g), along = mk('path', {}, g);
+    const Z0 = 1.15, ZMAX = 9, RATIO = 1.09;
+
+    drawGrid = (t) => {
+      const amp = 2.1 * (1 + 0.12 * Math.sin(t * 0.9));
+      const depth = (x, z) => -amp * Math.exp(-((x - wx) ** 2 + (z - wz) ** 2) / 2.2);
+      const P = (x, z) => { const s = focal / z; return [W / 2 + x * s, horizon + (camH - depth(x, z)) * s * 0.62]; };
+      const seg = pts => pts.map((p, i) => `${i ? 'L' : 'M'}${f1(p[0])},${f1(p[1])}`).join('');
+      // Lines across the view drift toward the viewer: shift each depth by a
+      // fraction of the geometric spacing, wrapping at the near edge.
+      const phase = (t * 0.35) % 1;
+      let d = '';
+      for (let k = -1; ; k++) {
+        const z = Z0 * RATIO ** (k + 1 - phase) * 1.0;
+        if (z > ZMAX) break;
+        if (z < Z0) continue;
+        const pts = []; for (let x = -9; x <= 9; x += 0.3) pts.push(P(x, z));
+        d += seg(pts);
+      }
+      across.setAttribute('d', d);
+      let d2 = '';
+      for (let x = -9; x <= 9.01; x += 0.36) {
+        const pts = []; for (let z = Z0; z <= ZMAX; z *= 1.05) pts.push(P(x, z));
+        d2 += seg(pts);
+      }
+      along.setAttribute('d', d2);
+    };
+  }
+
+  /* ---- revolving Bloch sphere ---- */
+  const back = document.getElementById('orb-back');
+  const front = document.getElementById('orb-front');
+  const vec = document.getElementById('orb-vector');
+  const state = document.getElementById('orb-state');
+  const trail = document.getElementById('orb-trail');
+  let drawOrb = () => {};
+  if (back && front && vec && state) {
+    front.replaceChildren(); back.replaceChildren();
+    const R = 92, TILT = -0.42, THETA = 0.95;
+    const circles = [];
+    for (const lat of [0, 0.62, -0.62]) circles.push(u => [R * Math.cos(lat) * Math.cos(u), R * Math.sin(lat), R * Math.cos(lat) * Math.sin(u)]);
+    for (const lon of [0, Math.PI / 3, (2 * Math.PI) / 3]) circles.push(u => [R * Math.cos(u) * Math.cos(lon), R * Math.sin(u), R * Math.cos(u) * Math.sin(lon)]);
+    const fronts = circles.map((_, i) => mk('path', { 'stroke-opacity': i === 0 ? 0.95 : 0.7 }, front));
+    const backs = circles.map(() => mk('path', {}, back));
+    const view = (p, a) => {
+      const [x, y, z] = p;
+      const x1 = x * Math.cos(a) + z * Math.sin(a), z1 = -x * Math.sin(a) + z * Math.cos(a);
+      const y2 = y * Math.cos(TILT) - z1 * Math.sin(TILT), z2 = y * Math.sin(TILT) + z1 * Math.cos(TILT);
+      return [x1, -y2, z2];
+    };
+    const history = [];
+    drawOrb = (t) => {
+      const a = t * 0.45;
+      circles.forEach((fn, i) => {
+        let df = '', db = '', prevFront = null;
+        for (let k = 0; k <= 64; k++) {
+          const [sx, sy, sz] = view(fn((k / 64) * Math.PI * 2), a);
+          const isFront = sz >= 0;
+          const cmd = (prevFront === isFront ? 'L' : 'M') + f1(sx) + ',' + f1(sy);
+          if (isFront) df += cmd; else db += cmd;
+          prevFront = isFront;
+        }
+        fronts[i].setAttribute('d', df); backs[i].setAttribute('d', db);
+      });
+      // State vector precesses about the sphere's axis (Larmor precession).
+      const phi = t * 1.25;
+      const sp = [R * Math.sin(THETA) * Math.cos(phi), R * Math.cos(THETA), R * Math.sin(THETA) * Math.sin(phi)];
+      const [px, py, pz] = view(sp, a);
+      vec.setAttribute('d', `M0 0L${f1(px)},${f1(py)}`);
+      vec.setAttribute('stroke-opacity', pz >= 0 ? 1 : 0.45);
+      state.setAttribute('cx', f1(px)); state.setAttribute('cy', f1(py));
+      state.setAttribute('r', f1(7.5 + 2.5 * (pz / R)));
+      state.setAttribute('fill-opacity', pz >= 0 ? 1 : 0.55);
+      if (trail) {
+        history.push([px, py]); if (history.length > 40) history.shift();
+        trail.setAttribute('d', history.map((p, i) => `${i ? 'L' : 'M'}${f1(p[0])},${f1(p[1])}`).join(''));
+      }
+    };
+  }
+
+  /* ---- one loop for the hero ---- */
+  const hero = document.querySelector('.hero');
+  let raf = 0, t0 = performance.now(), running = false;
+  // The grid is the heaviest layer (it is glow-filtered), so it redraws at ~30 fps.
+  let frame = 0;
+  const tick = now => { const t = (now - t0) / 1000; if (frame++ % 2 === 0) drawGrid(t); drawOrb(t); raf = requestAnimationFrame(tick); };
+  const play = () => { if (!running) { running = true; raf = requestAnimationFrame(tick); } };
+  const stop = () => { running = false; cancelAnimationFrame(raf); };
+  drawGrid(0); drawOrb(1.2);
+  if (!reduceMotion && hero) {
+    new IntersectionObserver(([e]) => (e.isIntersecting ? play() : stop())).observe(hero);
+    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : play()));
+  }
+})();
+
+/* ---------------------------------------------------------------- page motion */
+// Sections rise in as they arrive, the results count up, the pipeline draws
+// itself, and the noise explorer sweeps once to show it can be dragged.
+(() => {
+  const targets = document.querySelectorAll('[data-reveal]');
+  if (reduceMotion || !('IntersectionObserver' in window)) {
+    targets.forEach(el => el.classList.add('in'));
+    return;
+  }
+  document.documentElement.classList.add('motion');
+
+  const countUp = el => {
+    const text = el.dataset.final || el.textContent;
+    el.dataset.final = text;
+    const nums = [...text.matchAll(/\d+/g)].map(m => Number(m[0]));
+    if (!nums.length) return;
+    const start = performance.now(), dur = 1400;
+    const step = now => {
+      const k = Math.min(1, (now - start) / dur), e = 1 - (1 - k) ** 3;
+      let i = 0;
+      el.textContent = text.replace(/\d+/g, () => String(Math.round(nums[i++] * e)));
+      if (k < 1) requestAnimationFrame(step); else el.textContent = text;
+    };
+    requestAnimationFrame(step);
+  };
+
+  const sweep = () => {
+    const slider = document.getElementById('eps');
+    if (!slider || slider.dataset.touched) return;
+    const target = Number(slider.value), start = performance.now(), dur = 2200;
+    const step = now => {
+      if (slider.dataset.touched) return;
+      const k = Math.min(1, (now - start) / dur);
+      // 0 → 0.1 → back to the resting value, so both verdicts are seen.
+      const v = k < 0.55 ? (k / 0.55) * 100 : 100 - ((k - 0.55) / 0.45) * (100 - target);
+      slider.value = String(Math.round(v));
+      slider.dispatchEvent(new Event('input'));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  const slider = document.getElementById('eps');
+  slider?.addEventListener('pointerdown', () => { slider.dataset.touched = '1'; });
+  slider?.addEventListener('keydown', () => { slider.dataset.touched = '1'; });
+
+  const io = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const el = entry.target;
+      el.classList.add('in');
+      el.querySelectorAll('.big').forEach(countUp);
+      if (el.classList.contains('explorer')) setTimeout(sweep, 500);
+      io.unobserve(el);
+    }
+  }, { threshold: 0.18, rootMargin: '0px 0px -6% 0px' });
+  targets.forEach(el => io.observe(el));
 })();
 
 // On narrow screens the scope covers the bottom of the hero, so lift the grid

@@ -1,12 +1,21 @@
 @font-face {
-  font-family: "Instrument Serif";
-  src: url("/static/fonts/instrument-serif.woff2") format("woff2");
+  font-family: "Bricolage Grotesque";
+  src: url("/static/fonts/bricolage-grotesque.woff2") format("woff2");
+  font-weight: 200 800;
+  font-stretch: 75% 100%;
   font-display: swap;
 }
 @font-face {
-  font-family: "Instrument Sans";
-  src: url("/static/fonts/instrument-sans.woff2") format("woff2");
-  font-weight: 400 700;
+  font-family: "Newsreader";
+  src: url("/static/fonts/newsreader.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Newsreader";
+  src: url("/static/fonts/newsreader-italic.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: italic;
   font-display: swap;
 }
 @font-face {
@@ -35,8 +44,9 @@
   --plate-muted: #b4bdd0;
   --plate-light: #f1ede3;
   --signal: #ffad8f;
-  --sans: "Instrument Sans", system-ui, sans-serif;
-  --serif: "Instrument Serif", Georgia, serif;
+  --sans: "Bricolage Grotesque", system-ui, sans-serif;
+  --serif: "Bricolage Grotesque", system-ui, sans-serif;
+  --text: "Newsreader", Charter, Georgia, serif;
   --mono: "IBM Plex Mono", monospace;
   --fast: cubic-bezier(.16, 1, .3, 1);
   font: 16px var(--sans);
@@ -128,7 +138,7 @@ button, select, input { border-radius: 0; }
 .probe-row a { margin-left: auto; white-space: nowrap; }
 
 .setup { border-left: 1px solid var(--rule); min-width: 0; padding: 4px 0 8px clamp(20px, 2.7vw, 45px); }
-.setup h1 { font: clamp(4.3rem, 7.6vw, 6rem)/.79 var(--serif); letter-spacing: -.027em; }
+.setup h1 { font: 700 clamp(4rem, 7vw, 5.6rem)/.9 var(--serif); letter-spacing: -.035em; }
 .setup h1 span { color: var(--verm); }
 .intro { font-size: .96rem; color: var(--secondary); line-height: 1.4; margin: 15px 0 15px; max-width: 38ch; }
 .setting { min-height: 42px; display: grid; grid-template-columns: minmax(112px, .76fr) minmax(0, 1.24fr); align-items: center; gap: 6px; border-top: 1px solid var(--soft-rule); }
@@ -361,3 +371,15 @@ pre { max-height: 270px; overflow: auto; border-top: 1px solid var(--soft-rule);
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
 }
+
+/* Shared TempoQ typography (matches the landing page): Bricolage Grotesque,
+   narrowed, for display; Newsreader for reading text; Plex Mono for data. */
+.brand, .idle-title, .dial-value, .setup h1, .run-button, .evidence-grid h3, .method h2,
+.footer span:first-child, .explain-headline, .demo-title { font-stretch: 84%; font-optical-sizing: auto; font-weight: 660; letter-spacing: -.025em; }
+.dial-label { font-stretch: 84%; font-weight: 600; font-size: 18px; }
+.dial-value { font-weight: 700; }
+.run-button { font-size: 1.55rem; }
+.brand { font-size: 1.7rem; font-weight: 700; }
+.brand img { width: 46px; height: auto; }
+.intro, .help, .explain-detail, .explain-story, .method p, .demo-story, .caveats li, .explain-steps p { font-family: var(--text); font-size: 1.02em; }
+.intro { font-size: 1.04rem; }
