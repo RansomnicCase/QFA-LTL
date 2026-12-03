@@ -1,0 +1,46 @@
+%==============================================================
+% CHAPTER 6: CONCLUSIONS AND FUTURE DIRECTIONS
+%==============================================================
+\clearpage\addtoc{4pt}{\B{6 - CONCLUSIONS AND FUTURE DIRECTIONS}}
+\pghead{CONCLUSIONS AND FUTURE DIRECTIONS}
+\vspace{-14pt}
+\sect{6.1 Conclusions}
+
+This project set out to turn a theoretical result, the relation between linear temporal logic and quantum finite automata established by Bhatia and Kumar \rc{bhatia2020}, into a practical way of deciding whether a quantum program behaved correctly on noisy hardware. TempoQ achieves this and is, to our knowledge, the first framework to apply the QFA--LTL relation to noisy executions.
+
+On the theoretical side, we showed that the natural temporal properties of measured probabilities, $\mathbf{F}$, $\mathbf{G}$ and their bounded forms, form a star-free fragment that a counter-free DFA monitors exactly, and we used Bhatia and Kumar's own negative result to explain why that monitor must be classical while the quantum device produces the word. We gave a noise-adapted cut-point with a false-failure bound, a detection-power bound, and a detectability ceiling that separates faults the oracle missed from faults no measurement-based oracle could see.
+
+On the engineering side, we built a complete product: a library, a command-line verifier, a REST API, a web console with a landing page, guided demonstrations and an explanation of every verdict, an IBM hardware runner and an oracle generator, all covered by 207 passing tests.
+
+On the empirical side, the evaluation on 210 circuits with exact ground truth shows that the calibrated survival anchor catches 78.1\% of all faults and 94.9\% of the detectable ones while failing none of the 37 correct programs. It is significantly better than held-out Wilson and Hoeffding thresholds and statistically ties a golden-reference oracle that needs reference runs on the device, which TempoQ never needs. The formal spec-driven cut-point reached the detectability ceiling on two noise models with no false failures. On two real IBM processors whose noise differed by a factor of two, TempoQ reached the same recall of 77.8\% (92.9\% on count-observable faults) with 93--100\% precision.
+
+The project also produced negative results that we consider as valuable as the positive ones: 18\% of realistic faults are invisible to any computational-basis test; a layout-aware probe that looked more principled made hardware recall worse; and the QAOA program still false-fails in 38\% of runs because its compiled depth lies outside the range on which the survival model was fitted. These results define the next steps precisely.
+
+\sect{6.2 Environmental, Economic and Societal Benefits}
+
+\para{Economic.} Real quantum processor time is expensive: about US\$96 per minute on IBM's pay-as-you-go plan. TempoQ needs no reference runs of the circuit under test, which roughly halves device usage compared with golden-reference testing, and its low false-failure rate avoids paid re-runs of correct programs. The whole framework is open source and costs nothing to adopt.
+
+\para{Environmental.} Superconducting quantum processors run in dilution refrigerators that draw kilowatts of power around the clock. Every avoided re-run and every reference run that is not needed saves a share of that energy. TempoQ's simulator-first workflow also lets developers debug most problems on a laptop before touching hardware.
+
+\para{Societal and scientific.} As quantum computers are used for chemistry, optimisation and cryptography research, the correctness of published results matters. An auditable verdict that states the property, the device's measured noise and the evidence makes quantum experiments more reproducible and trustworthy. The explanation panel and guided demos also make the subtle idea of ``correct for a probabilistic program'' teachable to students.
+
+\para{Ethical.} TempoQ reports its own limits: every verdict lists the assumptions it relies on, and the detectability ceiling is reported rather than hidden. This guards against a test framework giving false confidence.
+
+\sect{6.3 Reflections}
+
+The most important lesson was to measure what is actually true before claiming what we hoped. At mid-semester the framework reported ``zero false failures'' on six correct programs; once we computed exact confidence intervals, that zero had an upper bound of 46\%, which supports no claim at all. Growing the benchmark to 210 circuits, labelling every circuit from its statevector and adopting circuit-level statistics changed the project from a promising demo into a defensible result. A second lesson was that a good-looking fix can be wrong: the layout-aware probe was principled, and it lowered recall by ten points. Only testing it as a hypothesis on paired data revealed this. A third lesson was that theory pays off in practice: Bhatia and Kumar's result that measure-once automata cannot recognise $\mathbf{F}\pi$ decided our architecture, and the star-free characterisation told us exactly which monitors to build.
+
+As a team we learned to work through branches and reviewed pull requests, to keep claims traceable to result files, and to divide work so that theory, software, evaluation and documentation progressed in parallel. Working with real quantum hardware under a 600-second monthly budget taught us to plan experiments carefully and to use dry runs before spending device time.
+
+\sect{6.4 Future Work}
+
+\begin{enumerate}[leftmargin=2em,itemsep=3pt,topsep=2pt]
+\item \textbf{Phase-sensitive observables.} Add basis-rotated predicates (\texttt{prob\_X}, \texttt{prob\_Y}) and mirror checks (run $U$ then the ideal $U^\dagger$ and expect $|0\cdots0\rangle$), which would make most of the 30 invisible faults detectable and lift the ceiling.
+\item \textbf{Richer noise models.} Fit the survival model per gate type (CX, CZ, RZZ) with a heteroscedastic residual to fix QAOA and wide GHZ, separate readout from gate loss in the probe, and evaluate mirror-circuit estimates of survival \rc{proctor2022}.
+\item \textbf{Calibrated anchor on hardware.} Run the device characterisation and the 210-circuit suite on real processors once a larger hardware budget is available, and test drift across days.
+\item \textbf{Richer temporal logic.} Extend the fragment with Boolean combinations, Next and Until over windows, with a finite-trace semantics and new error bounds, and replace fixed windows by anytime-valid sequential tests so that the monitor can stop as early as the evidence allows.
+\item \textbf{Real bugs and more baselines.} Evaluate on real bugs from Bugs4Q \rc{zhao2021bugs4q} and mutants from Muskit and QMutPy \rc{mendiluze2021}, \rc{fortunato2022}, and add chi-square statistical assertions \rc{huang2019} as a baseline.
+\item \textbf{Scalability.} Replace exact amplitude tracking above 16 qubits with stabiliser or tensor-network simulation, and state the truncation bound as a theorem.
+\item \textbf{Integration.} Publish TempoQ as a pip package and a GitHub Action so that quantum projects can run noise-aware tests in continuous integration, and add authentication for a hosted console.
+\item \textbf{Publication.} Complete the paper draft for the IEEE Quantum Week (QCE) research track with the results in this report.
+\end{enumerate}

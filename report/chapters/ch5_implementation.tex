@@ -1,0 +1,554 @@
+%==============================================================
+% CHAPTER 5: IMPLEMENTATION AND EXPERIMENTAL RESULTS
+%==============================================================
+\clearpage\addtoc{4pt}{\B{5 - IMPLEMENTATION AND EXPERIMENTAL RESULTS}}
+\pghead{IMPLEMENTATION AND EXPERIMENTAL RESULTS}
+\vspace{-14pt}
+\sect{5.1 Experimental Setup}
+
+All simulator experiments were run with the repository's rigorous benchmark driver,
+\begin{center}\small\texttt{python run\_rigorous\_benchmark.py --suite expanded --seeds 12 --cal-seeds 6 --reps 2 --shots 1024 4096}\end{center}
+on a 4-core Linux machine (Python 3.13, Qiskit 2.6.2, Qiskit Aer 0.18.4). The run took 2,730 seconds of simulation. Hardware experiments used the IBM Open Plan through Qiskit Runtime from a team member's laptop (Python 3.12). Table~\ref{tab:setup} summarises the configuration.
+
+\tabcap{tab:setup}{Experimental setup}
+{\tbl\renewcommand{\arraystretch}{1.15}
+\noindent\begin{tabularx}{\textwidth}{|L{120pt}|Y|}
+\hline
+\B{Parameter} & \B{Value}\\ \hline
+Simulator backend & Qiskit Aer with the FakeBrisbane noise model (127-qubit Eagle snapshot, ECR native gate); FakeSherbrooke for the spec-driven cross-check\\ \hline
+Hardware backends & \texttt{ibm\_marrakesh} and \texttt{ibm\_fez} (IBM Heron r2, 156 qubits, native CZ), 3 December 2026\\ \hline
+Benchmark & Expanded suite: 210 circuits in 8 families; 37 correct, 133 detectable faults, 30 invisible faults, 10 equivalent mutants. Original suite: 24 circuits (6 families $\times$ (1 correct + 3 faults))\\ \hline
+Seeds and repetitions & 12 test seeds (1000--1011) $\times$ 2 repetitions per circuit and shot budget; 6 separate calibration seeds (9000--9005) for data-driven baselines and the survival fit\\ \hline
+Shot budgets & 1024 and 4096 shots per run; Bell probe 4096 shots\\ \hline
+Strategies & Ours: derived anchor, calibrated survival anchor. Baselines: fixed 0.15, Wilson and Hoeffding (held-out), golden-reference prediction interval. Ablations: no-ZKC, compiled-volume derived anchor, differential-probe anchor, legacy heuristic anchor\\ \hline
+Records & 100,800 scored verdicts (210 circuits $\times$ 12 seeds $\times$ 2 reps $\times$ 2 shot budgets $\times$ 10 strategies)\\ \hline
+Statistics & Cluster bootstrap over circuits ($B=5000$), Clopper--Pearson exact CIs, exact McNemar, paired bootstrap, Holm adjustment; $\alpha = 0.05$\\ \hline
+Hardware runs & Campaign 1: 24 circuits $\times$ 1 rep $\times$ 1024 shots on marrakesh. Campaign 2: 24 $\times$ 5 reps on each device. Campaign 3: 24 $\times$ 5 reps on each device, scored with both probe modes\\ \hline
+\end{tabularx}}
+
+\sect{5.2 Experimental Analysis}
+
+\subsect{5.2.1 Data}
+
+\para{Data sources.} TempoQ's data are generated, not collected, which is what makes exact ground truth possible. The 37 correct programs come from two sources: six hand-written programs of the original suite (Grover, Bernstein--Vazirani, QFT, GHZ, QAOA and Deutsch--Jozsa) and 31 parameterised programs added for the final evaluation (Grover on 2 and 3 qubits with several marked states, Bernstein--Vazirani with 3- to 6-bit secrets, balanced and constant Deutsch--Jozsa on 2 to 4 bits, star and chain GHZ of widths 3 to 7, 3- and 4-bit quantum phase estimation and a reversible 2-bit adder). Phase estimation was added deliberately: it contains an inverse QFT, so QFT faults become visible in its output, which they are not for the original uniform-output QFT program.
+
+\para{Fault generation.} The 18 hand-written faults of the original suite are kept. Each new program receives five mutants from six standard quantum mutation operators, in the spirit of Muskit and QMutPy \rc{mendiluze2021}, \rc{fortunato2022}: gate deletion, single-qubit gate replacement, gate insertion, control/target swap, qubit retargeting and angle perturbation (by factors $0.9, 1.1, 0.5, 1.5, -1$). The random generator is seeded, so the suite is identical on every machine; an automated test checks this.
+
+\para{Cleaning and labelling.} Every circuit's ideal output distribution over its measured bits is computed exactly, marginalising unmeasured qubits. Each mutant is then labelled by comparison with its correct program: \emph{logic} (detectable) if TVD $>10^{-9}$; \emph{invisible} if TVD $=0$ but the unitaries differ; \emph{equivalent} if the unitaries are equal up to a global phase. Equivalent mutants are \emph{not} bugs and are scored separately as a second control group. This step corrected the original suite: the GHZ ``wrong entanglement'' mutant (chain instead of star CNOTs) prepares the same state and is equivalent, and three other original faults are invisible.
+
+\para{Pruning and feature extraction.} For each run the harness stores the counts and extracts the features used by the anchors: the target mass $\hat q$, the number of two-qubit gates after transpilation $N_{2q}^{\mathrm{compiled}}$, the number of measured bits, the Bell-probe loss $\varepsilon$ and the differential-probe gate and readout errors. For the survival fit, programs whose target set is every outcome (target mass identically 1) are pruned because they carry no information about loss, and only correct programs from calibration seeds and from \emph{other} families are used. Figure~\ref{fig:suite} shows the composition of the cleaned suite.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_suite.pdf}
+\figcap{fig:suite}{Composition of the 210-circuit benchmark by family and ground-truth class}
+\end{figure}
+
+\subsect{5.2.2 Performance Parameters}
+
+Faulty programs are the positive class and FAIL is a positive prediction. With $\mathrm{TP}$ the number of FAIL verdicts on faulty runs, $\mathrm{FN}$ PASS verdicts on faulty runs, $\mathrm{FP}$ FAIL verdicts on correct runs and $\mathrm{TN}$ PASS verdicts on correct runs:
+\begin{align*}
+\text{Recall} &= \frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}}, &
+\text{False-failure rate (FF)} &= \frac{\mathrm{FP}}{\mathrm{FP}+\mathrm{TN}}, \\
+\text{Precision} &= \frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FP}}, &
+F_1 &= \frac{2\cdot\text{Precision}\cdot\text{Recall}}{\text{Precision}+\text{Recall}}.
+\end{align*}
+\textbf{FF is the primary quality-of-service parameter}: a test that fails correct code is ignored by developers, so a usable oracle must keep FF low before recall matters. Recall is reported on all 163 faults and on the 133 detectable ones; the ceiling on the full suite is $133/163=0.816$ (Proposition~\ref{prop:ceiling}).
+
+Each metric is reported at two levels. \emph{Pooled} metrics average over all runs, with 95\% confidence intervals from a stratified cluster bootstrap that resamples circuits. \emph{Circuit-level} metrics take the majority verdict per circuit and report $k/n$ with exact Clopper--Pearson intervals; more seeds cannot narrow these intervals, only more circuits can. Further parameters are the false-FAIL rate on equivalent mutants (which should be 0), recall stratified by effect size (TVD), the run time of one verification and, on hardware, the probe loss $\varepsilon$.
+
+\sect{5.3 Working of the Project}
+
+\subsect{5.3.1 Procedural Workflow}
+
+Figure~\ref{fig:workflow} shows the procedure TempoQ follows for one verification, from the user's input to the explained verdict. It has three phases.
+
+\para{Phase 1: preparation (no device time).} The property text is parsed by the Lark grammar. Syntax errors stop the run immediately with a message that points to the offending character, so a malformed property can never pass. The parser returns the operator ($\mathbf{F}$, $\mathbf{G}$, $\mathbf{F}_{\le k}$ or $\mathbf{G}_{\le k}$), the target basis states, the comparison and the bound; \texttt{SpecQFABuilder} turns these into the monitor DFA of Figure~\ref{fig:automata}. The circuit is loaded (from a preset, pasted OpenQASM or a file), its width is checked against the property's basis states, unsupported gates are decomposed, and the exact compiler computes the ideal target mass $p$. If $p$ itself violates the property, the explanation flags the specification or the circuit as wrong \emph{independently of noise}; this is how the console catches an impossible property such as asking a GHZ state for 70\% on \texttt{|111>}.
+
+\para{Phase 2: calibration and threshold (before the run is seen).} The circuit is transpiled for the chosen backend. The Bell probe runs on the device and returns $\varepsilon$; the selected strategy combines $\varepsilon$, $p$, the circuit's size and the shot budget into the anchor $\tau$, and the direction of the comparison is taken from the property (for $<$ and $\le$ properties the anchor is an upper bound that allows for the back-flow of noise toward the uniform distribution). At this point the threshold is fixed.
+
+\para{Phase 3: execution, monitoring and explanation.} The circuit runs for $N$ shots. The shot record is cut into complete windows, each window's target frequency is compared with $\tau$ to emit $\mathsf{sat}$ or $\mathsf{unsat}$, and the monitor reads the word. The verdict is PASS if the monitor ends in an accepting state and FAIL otherwise. The explainer then writes the five-step derivation (property, probe, circuit size, anchor, comparison), the distance between the measurement and the anchor in standard errors, and the number of shots that would have to change to flip the verdict. The report is stored in the run history and can be exported as JSON, CSV or Markdown.
+
+\begin{figure}[!htb]
+\centering
+\resizebox{0.95\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize, >={Stealth}, node distance=0.42cm,
+  st/.style={draw, rounded corners=6pt, fill=gray!15, align=center, minimum width=3.2cm, minimum height=0.7cm},
+  pr/.style={draw, fill=blue!6, align=center, text width=3.6cm, minimum height=0.75cm},
+  dc/.style={draw, diamond, aspect=2.4, fill=orange!10, align=center, inner sep=1pt, text width=2.2cm},
+  io/.style={draw, trapezium, trapezium left angle=72, trapezium right angle=108, fill=green!8, align=center, minimum height=0.7cm, text width=3.0cm}]
+\node[st] (s) at (0,0) {Start};
+\node[io] (in) at (0,-1.2) {Circuit $C$, property $\varphi$,\\backend, shots $N$};
+\node[pr] (p1) at (0,-2.45) {Parse $\varphi$ (Lark) and build monitor DFA};
+\node[dc] (d1) at (0,-3.85) {Syntax valid?};
+\node[pr] (p2) at (0,-5.25) {Decompose gates; compute exact $p$ (CircuitQFA)};
+\node[dc] (d2) at (0,-6.65) {$p$ satisfies $\varphi$?};
+\node[pr] (p3) at (0,-8.05) {Transpile $C$; run Bell probe $\Rightarrow \varepsilon$};
+\node[pr] (p4) at (0,-9.3) {Compute anchor $\tau$ (derived / calibrated); direction from $\bowtie$};
+\node[pr, text width=2.3cm, fill=red!10] (err) at (-4.1,-3.85) {Error: point to the bad token};
+\node[pr, text width=2.3cm, fill=yellow!15] (warn) at (-4.1,-6.65) {Flag: spec or circuit wrong (noise-independent)};
+\node[pr] (p5) at (6,-9.3) {Execute $C$ for $N$ shots};
+\node[pr] (p6) at (6,-8.05) {Cut shots into $K$ windows; emit $\mathsf{sat}$/$\mathsf{unsat}$ letters};
+\node[pr] (p7) at (6,-6.8) {Run monitor DFA over the word};
+\node[dc] (d3) at (6,-5.4) {Accepting state?};
+\node[pr, text width=1.4cm, fill=green!15] (ps) at (4.3,-3.85) {PASS};
+\node[pr, text width=1.4cm, fill=red!15] (fl) at (7.7,-3.85) {FAIL};
+\node[pr] (p8) at (6,-2.45) {Explain: 5-step derivation, distance in SE, shots to flip};
+\node[io] (out) at (6,-1.2) {JSON report, history, CSV / Markdown export};
+\node[st] (e) at (6,0) {End};
+\draw[->] (s) -- (in); \draw[->] (in) -- (p1); \draw[->] (p1) -- (d1);
+\draw[->] (d1) -- node[right]{yes} (p2); \draw[->] (d1) -- node[above]{no} (err);
+\draw[->] (p2) -- (d2); \draw[->] (d2) -- node[right]{yes} (p3); \draw[->] (d2) -- node[above]{no} (warn);
+\draw[->] (warn.south) |- (p3.west);
+\draw[->] (p3) -- (p4); \draw[->] (p4) -- (p5); \draw[->] (p5) -- (p6); \draw[->] (p6) -- (p7); \draw[->] (p7) -- (d3);
+\draw[->] (d3.west) -| node[above, pos=0.2]{yes} (ps); \draw[->] (d3.east) -| node[above, pos=0.2]{no} (fl);
+\draw[->] (ps) -- (ps |- p8.south); \draw[->] (fl) -- (fl |- p8.south);
+\draw[->] (p8) -- (out); \draw[->] (out) -- (e);
+\end{tikzpicture}}
+\figcap{fig:workflow}{Procedural workflow of one TempoQ verification}
+\end{figure}
+
+\subsect{5.3.2 Algorithmic Approaches Used}
+
+TempoQ's behaviour is defined by four algorithms. Algorithm~\ref{alg:verify} is the end-to-end verification; Algorithm~\ref{alg:anchor} computes the two anchors; Algorithm~\ref{alg:monitor} is the windowed monitor; and Algorithm~\ref{alg:suite} builds and labels the benchmark. A fifth procedure, the statistical evaluation, is described after them.
+
+\begin{algorithm}[!htb]
+\caption{\textsc{Verify}: noise-adaptive temporal verification of one run}
+\label{alg:verify}
+\small
+\begin{algorithmic}[1]
+\Require circuit $C$; property text $\varphi$; backend $B$; shots $N$; windows $K$; strategy $S$
+\Ensure verdict $\in\{\textsc{Pass},\textsc{Fail}\}$ and report $\mathcal{R}$
+\State $(op, T, \bowtie, t) \gets \Call{ParseLTL}{\varphi}$ \Comment{raises on syntax error}
+\State $M \gets \Call{BuildMonitor}{op}$ \Comment{counter-free DFA, Fig.~\ref{fig:automata}}
+\State $C' \gets \Call{DecomposeToSupported}{C}$; \ $\psi \gets \Call{CompileExact}{C'}$
+\State $p \gets \sum_{b\in T} |\psi_b|^2$ \Comment{exact ideal target mass}
+\State $\mathcal{R}.\mathit{specOK} \gets (p \bowtie t)$ \Comment{noise-independent sanity check}
+\State $\tilde C \gets \Call{Transpile}{C, B}$
+\State $\varepsilon \gets \Call{BellProbe}{B, 4096}$ \Comment{probe runs \emph{before} $C$}
+\State $\tau \gets S.\Call{Threshold}{p, \varepsilon, \tilde C, N, \bowtie}$ \Comment{Algorithm~\ref{alg:anchor}}
+\State $x_1,\dots,x_N \gets \Call{Execute}{\tilde C, B, N}$ \Comment{shot record}
+\State $v \gets \Call{Monitor}{M, x_{1..N}, T, \tau, \bowtie, K}$ \Comment{Algorithm~\ref{alg:monitor}}
+\State $\hat q \gets |\{i : x_i\in T\}|/N$; \ $\mathit{se} \gets \sqrt{\tau(1-\tau)/N}$
+\State $\mathcal{R} \gets \mathcal{R} \cup \{\varepsilon, p, \tau, \hat q, v, (\hat q-\tau)/\mathit{se}, \lceil N|\hat q-\tau|\rceil\}$ \Comment{evidence}
+\State \Return $(v, \mathcal{R})$
+\end{algorithmic}
+\end{algorithm}
+
+\para{Explanation of Algorithm~\ref{alg:verify}.} Lines 1--2 make the property the single source of truth: everything downstream (targets, direction, operator) comes from it. Lines 3--5 compute the ideal behaviour exactly; line 5 records whether the property is even achievable by an ideal machine, which lets the explanation distinguish ``noise made it fail'' from ``the specification is wrong''. Lines 6--8 are the core of noise adaptation; the order matters, because the threshold must be fixed before any shot of the circuit under test is read. Lines 9--10 execute and monitor. Lines 11--12 assemble the evidence shown in Figure~\ref{fig:why}: the distance from the anchor in standard errors and the number of shots that would flip the verdict. The cost is dominated by the two device jobs; the classical work is linear in $N$ plus the compiler's cost, which is $O(G\cdot s)$ for $G$ gates and support size $s\le 2^n$.
+
+\begin{algorithm}[!htb]
+\caption{\textsc{Threshold}: derived and calibrated survival anchors}
+\label{alg:anchor}
+\small
+\begin{algorithmic}[1]
+\Function{WilsonHalf}{$q, N, z$}
+  \State \Return $\dfrac{z}{1+z^2/N}\sqrt{\dfrac{q(1-q)}{N} + \dfrac{z^2}{4N^2}}$
+\EndFunction
+\Function{DerivedAnchor}{$p, \varepsilon, C, N$}
+  \State $V \gets N_{2q}(C) + 0.1\cdot\mathrm{width}(C)$ \Comment{logical volume}
+  \State $q \gets p\,(1-\varepsilon)^V$ \Comment{expected noisy target mass}
+  \State \Return $\max(\tau_{\min},\; q - \Call{WilsonHalf}{q, N, 1.96})$
+\EndFunction
+\Function{FitSurvival}{$\mathcal{D}_{\mathrm{cal}}$, family $F$} \Comment{one-off device characterisation}
+  \State $X, y \gets [\,]$
+  \For{each calibration run $r$ of a \emph{correct} program with $\mathrm{family}(r)\neq F$}
+    \If{$|T_r| < 2^{n_r}$} \Comment{skip uninformative all-outcome targets}
+      \State append $(N_{2q}^{\mathrm{compiled}}(r),\, n_{\mathrm{bits}}(r))$ to $X$; \ append $\log(\hat q_r / p_r)$ to $y$
+    \EndIf
+  \EndFor
+  \State $(\hat A,\hat B) \gets \arg\min_{\beta}\|y - X\beta\|^2$ \Comment{no intercept}
+  \State $\hat\sigma \gets \mathrm{sd}(y - X(\hat A,\hat B)^\top)$
+  \State \Return $(\hat A,\hat B,\hat\sigma)$
+\EndFunction
+\Function{CalibratedAnchor}{$p, C, N, \mathcal{D}_{\mathrm{cal}}$}
+  \State $(\hat A,\hat B,\hat\sigma) \gets \Call{FitSurvival}{\mathcal{D}_{\mathrm{cal}}, \mathrm{family}(C)}$ \Comment{leave-one-family-out}
+  \State $\hat\mu \gets \hat A\, N_{2q}^{\mathrm{compiled}}(C) + \hat B\, n_{\mathrm{bits}}(C)$
+  \State $q \gets p\cdot\exp(\min(0,\hat\mu) - 1.96\,\hat\sigma)$ \Comment{lower prediction bound}
+  \State \Return $\max(0,\; q - \Call{WilsonHalf}{q, N, 1.96})$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\para{Explanation of Algorithm~\ref{alg:anchor}.} The derived anchor (lines 4--8) implements Equation~\eqref{eq:derived}. The Wilson half-width is used instead of the normal one because it stays well behaved near 0 and 1, where many target masses lie. The calibrated anchor fits Equation~\eqref{eq:survival} once per device and family (lines 9--20) and caches the result, so the per-run cost is a dot product. Leaving out the program's own family prevents the model from learning anything about the circuit under test, and the prediction bound $-1.96\hat\sigma$ protects correct programs whose loss is above average. For properties with $<$ or $\le$, both functions return the mirrored upper bound $q_{\mathrm{up}} = p f + u(1-f) + h_{\mathrm{W}}$, which accounts for noise pushing a forbidden outcome's probability \emph{up}.
+
+\begin{algorithm}[!htb]
+\caption{\textsc{Monitor}: windowed LTL$_f$ evaluation over a shot record}
+\label{alg:monitor}
+\small
+\begin{algorithmic}[1]
+\Require monitor DFA $M=(Q,\Sigma,\delta,q_0,F_{\mathrm{acc}},F_{\mathrm{viol}})$; shots $x_{1..N}$; targets $T$; cut-point $\tau$; comparison $\bowtie$; windows $K$
+\State $w \gets \lfloor N/K \rfloor$; \ $q \gets q_0$
+\For{$j \gets 1$ \textbf{to} $K$} \Comment{only complete windows emit letters}
+  \State $\hat q_j \gets \frac{1}{w}\,|\{ i \in ((j-1)w, jw] : x_i \in T\}|$
+  \If{$\hat q_j \bowtie \tau$} \ $a_j \gets \mathsf{sat}$ \textbf{else} $a_j \gets \mathsf{unsat}$ \EndIf
+  \State $q \gets \delta(q, a_j)$
+  \If{$q$ is absorbing} \textbf{break} \Comment{early decision: $q_{\mathrm{acc}}$ for $\mathbf{F}$, $q_{\mathrm{viol}}$ for $\mathbf{G}$}
+  \EndIf
+\EndFor
+\State \Return \textsc{Pass} \textbf{if} $q \in F_{\mathrm{acc}}$ \textbf{else} \textsc{Fail} \Comment{finite-trace semantics}
+\end{algorithmic}
+\end{algorithm}
+
+\para{Explanation of Algorithm~\ref{alg:monitor}.} The monitor reads one letter per complete window. A letter is never emitted from a partial window, which fixed an early defect in which a single first shot (frequency 0 or 1) could decide an $\mathbf{F}$ or $\mathbf{G}$ property; regression tests now check that one early hit does not satisfy $\mathbf{F}$ and one early miss does not violate $\mathbf{G}$. For $\mathbf{G}$ properties the per-window $z$ is Bonferroni-corrected ($z_{1-\alpha/K}$), which is what makes Theorem~\ref{thm:ff} hold. Because both absorbing states are reached by a single letter, the monitor can stop the run early, which saves device time for clear failures. The algorithm is $O(N)$ time and $O(1)$ extra space.
+
+\begin{algorithm}[!htb]
+\caption{\textsc{BuildSuite}: seeded mutant generation and exact labelling}
+\label{alg:suite}
+\small
+\begin{algorithmic}[1]
+\Require correct programs $\mathcal{P}$; operators $\mathcal{O}=\{$delete, replace, insert, swap-ctrl, retarget, angle$\}$; mutants per program $m=5$; seed $s$
+\State $\mathit{rng} \gets \Call{Random}{s}$; \ $\mathcal{S} \gets \emptyset$
+\For{each $P \in \mathcal{P}$}
+  \State $D_P \gets \Call{IdealDistribution}{P}$; \ add $(P,\textsc{correct})$ to $\mathcal{S}$
+  \For{$i \gets 1$ \textbf{to} $m$}
+    \State $o \gets \mathcal{O}[\,i \bmod |\mathcal{O}|\,]$ (shuffled by $\mathit{rng}$); \ $P' \gets \Call{Apply}{o, P, \mathit{rng}}$
+    \State $d \gets \mathrm{TVD}(D_P, \Call{IdealDistribution}{P'})$
+    \If{$d > 10^{-9}$} \ $\ell \gets \textsc{logic}$
+    \ElsIf{$U_{P'} = e^{i\theta}U_P$} \ $\ell \gets \textsc{equivalent}$ \Comment{not a bug}
+    \Else \ $\ell \gets \textsc{invisible}$ \Comment{beyond any counts-based oracle}
+    \EndIf
+    \State add $(P', \ell, d)$ to $\mathcal{S}$
+  \EndFor
+\EndFor
+\State \Return $\mathcal{S}$
+\end{algorithmic}
+\end{algorithm}
+
+\para{Explanation of Algorithm~\ref{alg:suite}.} The suite builder makes the evaluation's ground truth independent of any noisy run. Because the random generator is seeded, the same 210 circuits are produced everywhere, and the test suite re-derives every label from the exact TVD. The equivalence check compares unitaries up to global phase, so an operator that produces a functionally identical program (for example swapping the control and target of a CZ, which is symmetric) is recognised as equivalent rather than counted as a missed bug.
+
+\para{Statistical evaluation.} For each strategy and shot budget, the harness builds a circuit $\times$ run table of verdicts. Pooled metrics are bootstrapped by resampling circuits within the correct and faulty strata 5000 times. Circuit-level verdicts are the majority over a circuit's runs, and two strategies are compared with the exact McNemar test on the circuits where exactly one of them is right. The $p$-values for all comparisons against a strategy are adjusted with Holm's step-down procedure: sort the $m$ $p$-values, multiply the $i$-th smallest by $m-i+1$, and enforce monotonicity.
+
+\subsect{5.3.3 Project Deployment}
+
+The component view of the system is the layered architecture of Figure~\ref{fig:arch}; this section describes how those components are deployed. TempoQ can be deployed in three ways, shown in the deployment diagram of Figure~\ref{fig:deploy}. As a \textbf{library and CLI}, it is installed with \texttt{pip install -e .} and used from Python or from \texttt{verify.py}, for example in a CI job. As a \textbf{web service}, \texttt{docker compose up} starts Uvicorn serving the FastAPI application on port 8001, with run history kept in a SQLite database on a mounted volume; the same server can be started without Docker with \texttt{python -m uvicorn webapp.app:app --port 8001}. For \textbf{hardware runs}, \texttt{run\_ibm\_hardware.py} executes on the user's machine, where Qiskit holds the IBM credentials; it submits the probe and circuit jobs to IBM Quantum over HTTPS and stores job identifiers, calibration snapshots and counts locally. A \texttt{--dry-run} mode exercises the whole hardware path against a local simulator for free. During the showcase the web console runs on a team member's laptop at \texttt{http://127.0.0.1:8001}.
+
+\begin{figure}[!htb]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=5pt]},
+  nd/.style={draw, thick, rounded corners=3pt, fill=gray!6, minimum width=4.2cm, minimum height=4.1cm, anchor=north west},
+  art/.style={draw=black!60, rounded corners=2pt, fill=white, align=center, text width=3.4cm, minimum height=0.6cm}]
+\node[nd, minimum width=4.4cm] (n1) at (0,0) {}; \node[anchor=north west, font=\footnotesize\bfseries] at (0.1,-0.1) {\guillemotleft device\guillemotright\ Browser};
+\node[art] at (2.2,-1.1) {Landing page (\texttt{/})};
+\node[art] at (2.2,-1.9) {Console (\texttt{/app})};
+\node[art] at (2.2,-2.7) {Static JS, CSS, fonts};
+\node[nd, minimum width=6.0cm] (n2) at (6.6,0) {}; \node[anchor=north west, font=\footnotesize\bfseries] at (6.7,-0.1) {\guillemotleft node\guillemotright\ Docker container or laptop};
+\node[art, text width=5.2cm] at (9.6,-1.1) {Uvicorn + FastAPI (\texttt{webapp.app})};
+\node[art, text width=5.2cm] at (9.6,-1.9) {\texttt{qfa\_verify} core library};
+\node[art, text width=5.2cm] at (9.6,-2.7) {Qiskit Aer + fake backends};
+\node[art, text width=5.2cm] at (9.6,-3.5) {SQLite run history (volume)};
+\node[nd, minimum width=5.0cm] (n3) at (14.0,0) {}; \node[anchor=north west, font=\footnotesize\bfseries] at (14.1,-0.1) {\guillemotleft node\guillemotright\ Developer machine};
+\node[art, text width=4.2cm] at (16.5,-1.1) {\texttt{verify.py} CLI or CI job};
+\node[art, text width=4.2cm] at (16.5,-1.9) {\texttt{run\_ibm\_hardware.py}};
+\node[art, text width=4.2cm] at (16.5,-2.7) {Qiskit account file (local)};
+\node[art, text width=4.2cm] at (16.5,-3.5) {Job logs, counts, manifests};
+\node[nd, minimum width=5.0cm, minimum height=2.0cm, fill=orange!8] (n4) at (14.0,-5.6) {}; \node[anchor=north west, font=\footnotesize\bfseries] at (14.1,-5.7) {\guillemotleft cloud\guillemotright\ IBM Quantum};
+\node[art, text width=4.2cm] at (16.5,-6.85) {Qiskit Runtime SamplerV2\\\texttt{ibm\_marrakesh}, \texttt{ibm\_fez}};
+\draw[<->, thick, draw=black!75] (4.4,-1.9) -- (6.6,-1.9);
+\node[font=\footnotesize\itshape, above] at (5.5,-1.9) {HTTP / JSON};
+\node[font=\footnotesize\itshape, below] at (5.5,-1.9) {port 8001};
+\draw[<->, thick, draw=black!75] (16.5,-4.1) -- node[font=\footnotesize\itshape, left=3pt]{HTTPS: jobs, results} (16.5,-5.6);
+\end{tikzpicture}}
+\figcap{fig:deploy}{Deployment diagram}
+\end{figure}
+
+\subsect{5.3.4 System Screenshots}
+
+Figures~\ref{fig:shot-landing} to~\ref{fig:monitor} show the implemented product. The landing page (Figure~\ref{fig:shot-landing}) explains the idea in one sentence and offers two entry points, a guided demonstration in which a real bug is caught and the console itself. The console (Figure~\ref{fig:shot-console}) places the measured value and the noise-adapted anchor on a single gauge, with the controls on the right and five seeded guided demonstrations below. After a run, the ``Why it failed'' panel (Figure~\ref{fig:why}) explains the verdict step by step; in the example, a GHZ circuit with a missing CNOT measures 0.0059 against an anchor of 0.3042, 20.8 standard errors away, so noise cannot explain the drop. Figure~\ref{fig:monitor} shows the temporal monitor reading a shot stream and failing a $\mathbf{G}$ property at the first complete window.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.93\textwidth]{figures/tempoq-v4-1-hero.png}
+\figcap{fig:shot-landing}{TempoQ landing page}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.93\textwidth]{figures/tempoq-v4-4-console-typography.png}
+\figcap{fig:shot-console}{Verification console with the adaptive anchor comparator and guided demos}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.97\textwidth]{figures/product-3-why-it-failed.png}
+\figcap{fig:why}{``Why it failed'' explanation for a GHZ circuit with a missing CNOT}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.97\textwidth]{figures/tempoq-v2-3-monitor-catches-bug.png}
+\figcap{fig:monitor}{Temporal monitor reading a shot stream and failing a $\mathbf{G}$ property}
+\end{figure}
+
+\sect{5.4 Testing Process}
+
+\subsect{5.4.1 Test Plan}
+
+The objective of testing was to show that every module behaves as specified in Section 2.3 and that the numbers in this report are produced by correct code. Testing ran continuously: every change was developed on a branch, the full pytest suite was run before the pull request was merged, and a change that broke a test was not merged. Testing covered the library, the web API and routes, and the hardware runner (the latter through mocks and the dry-run mode, so that no device time was spent on tests). The exit criterion for the final release was that all automated tests pass on a clean environment and that the benchmark reproduces the reported numbers from its seeds.
+
+\subsect{5.4.2 Features to be Tested}
+
+\begin{itemize}[leftmargin=2em,itemsep=1pt,topsep=2pt]
+\item Parsing of every operator, comparison and multi-basis sum; rejection of invalid input.
+\item Monitor soundness: no decision from partial windows; correct $\mathbf{F}$, $\mathbf{G}$ and bounded semantics.
+\item Exact compiler correctness against Qiskit's statevector; decomposition; rejection of reset and classical control; measured-bit marginalisation and bit order.
+\item Threshold formulas, the direction of $<$ properties, back-flow for uniform outputs, and the robust anchor's false-failure rate.
+\item Benchmark generation: reproducibility, sizes, and agreement of every label with the exact TVD.
+\item Statistical routines: Wilson, Clopper--Pearson, bootstrap, McNemar and Holm against known values.
+\item Hardware runner: job chunking, probe modes, executed-volume counting and manifests.
+\item Product: explanations, run store, exports, API validation, routes and redirects.
+\end{itemize}
+
+\subsect{5.4.3 Test Strategy}
+
+We used a test pyramid. Most tests are fast \emph{unit tests} of pure functions (parser, formulas, statistics). \emph{Property-style tests} run each module against an independent oracle: the compiler against Qiskit's statevector on random circuits, and the suite labels against an independent TVD computation. \emph{Integration tests} run the verifier end to end on seeded Aer simulations and check reproducibility. \emph{API tests} drive the FastAPI application with its test client. \emph{Specification-consistency tests} check, for every benchmark circuit, that the correct program satisfies its property ideally and that every visible fault violates it. Finally, \emph{acceptance testing} was done through the guided demos and the hardware campaigns.
+
+\subsect{5.4.4 Test Techniques}
+
+\para{Black-box techniques.} Equivalence partitioning and boundary-value analysis on properties (each operator, each comparison, bounds $k=0$ and $k=K$, thresholds 0 and 1, the \texttt{==} predicate with binomial tolerance) and on circuits (no measurement, partial measurement, mid-circuit measurement). \para{White-box techniques.} Branch coverage of the verdict logic, including every error path, which must never return PASS. \para{Differential testing.} The exact compiler is compared with Qiskit on 60 random circuits of 2--5 qubits and 5--35 gates drawn from the supported set; the maximum probability difference over 896 basis states is $8.88\times10^{-16}$. \para{Statistical testing.} The robust anchor is run many times on a correct circuit and its observed false-failure rate is checked to be within $\alpha$. \para{Regression testing.} Every defect found (early-shot decisions, silent $p=0.5$ fallback, mis-ordered classical bits, mis-labelled mutants) received a test before it was fixed.
+
+\subsect{5.4.5 Test Cases}
+
+Table~\ref{tab:tests} lists representative test cases from the 207 automated tests.
+
+\tabcap{tab:tests}{Representative test cases}
+{\fontsize{9.5}{11}\selectfont\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{|C{30pt}|L{125pt}|L{135pt}|L{64pt}|C{28pt}|}
+\hline
+\B{ID} & \B{Test case} & \B{Expected result} & \B{Module} & \B{Result}\\ \hline
+\endhead
+TC-01 & Parse \texttt{F<=3(prob(|01>)+prob(|10>) >= 0.4)} & Operator F$\le$3, targets \{01,10\}, $\ge$, 0.4 & Parser & Pass\\ \hline
+TC-02 & $\mathbf{F}$ trace with one early hit then misses & Not satisfied (no letter from partial window) & Monitor & Pass\\ \hline
+TC-03 & $\mathbf{G}$ trace with a sustained burst of misses & Violated & Monitor & Pass\\ \hline
+TC-04 & 60 random circuits vs Qiskit statevector & Max $|\Delta p| < 10^{-12}$ & Compiler & Pass\\ \hline
+TC-05 & Circuit with \texttt{reset} & Explicit error, no verdict & Compiler & Pass\\ \hline
+TC-06 & Circuit with S, T, U, SX gates & Decomposed and compiled exactly & Compiler & Pass\\ \hline
+TC-07 & Partial measurement with an auxiliary qubit & Distribution marginalised over measured bits; bit order matches Qiskit & Ideal model & Pass\\ \hline
+TC-08 & Derived-anchor bounds formula & $\tau = p(1-\varepsilon)^V - h_{\mathrm{W}}$ to $10^{-12}$ & Thresholds & Pass\\ \hline
+TC-09 & Property with $<$ comparison & Upper bound with uniform back-flow used & Thresholds & Pass\\ \hline
+TC-10 & Anchor computed for a buggy circuit & Same anchor as for the correct circuit (does not adapt to the bug) & Thresholds & Pass\\ \hline
+TC-11 & Robust anchor on a correct circuit, many seeds & Observed FF $\le \alpha$ & Thresholds & Pass\\ \hline
+TC-12 & Every mutant label vs exact TVD & All 173 labels agree & Suite & Pass\\ \hline
+TC-13 & Survival model on synthetic data with known losses & Losses recovered; own family left out & Calibration & Pass\\ \hline
+TC-14 & Clopper--Pearson for 0 of 6 & Upper bound 0.459 & Statistics & Pass\\ \hline
+TC-15 & More runs per circuit & Circuit-level CI does not shrink & Statistics & Pass\\ \hline
+TC-16 & IBM runner with mocked service & Jobs chunked; one result per rep; manifest has calibration & Hardware & Pass\\ \hline
+TC-17 & Layout probe mode & Probes the circuit's own edges; executed volume counts ISA 2q gates & Hardware & Pass\\ \hline
+TC-18 & Explanation for an impossible property & Flags the specification as unreachable & Explainer & Pass\\ \hline
+TC-19 & \texttt{POST /api/v1/runs} with invalid body & HTTP 400 or 422 with a message & API & Pass\\ \hline
+TC-20 & \texttt{GET /?demo=ghz-bug} & 307 redirect to \texttt{/app?demo=ghz-bug} & Routes & Pass\\ \hline
+\end{longtable}}
+
+\subsect{5.4.6 Test Results}
+
+All 207 automated tests pass (pytest, run on 3 December 2026 on a clean Linux environment in about 2.5 minutes). By file: specification consistency 66, quick-win regressions 34, expanded suite 19, derived anchor 17, cut-point 15, product API 15, statistics 10, IBM runner 8, monitor soundness 6, web routes 6, and the original weekly tests 11. The exact compiler's maximum error against Qiskit is $8.88\times10^{-16}$, the benchmark is reproduced exactly from its seeds, and the hardware runner's dry-run mode completes end to end. Defects found by testing during the semester and fixed with a regression test include the early-shot monitor decision, a silent $p=0.5$ fallback for unsupported gates, an ignored comparison operator in the verifier and the four mislabelled original mutants.
+
+\sect{5.5 Results and Discussions}
+
+\subsect{5.5.1 Main Result: Strategy Comparison on 210 Circuits}
+
+Table~\ref{tab:main} gives the main result at 4096 shots, and Figure~\ref{fig:op} plots recall and false-failure rate for every strategy with 95\% confidence intervals.
+
+\tabcap{tab:main}{Strategy comparison on the 210-circuit suite, FakeBrisbane, 4096 shots (pooled, 95\% cluster-bootstrap CIs; circuit-level counts with exact CIs)}
+{\fontsize{9.5}{11}\selectfont\renewcommand{\arraystretch}{1.18}\setlength{\tabcolsep}{3.5pt}
+\noindent\begin{tabularx}{\textwidth}{|L{112pt}|C{70pt}|C{70pt}|C{34pt}|Y|Y|}
+\hline
+\B{Strategy} & \B{Recall (all 163)} & \B{False-failure} & \B{Prec.} & \B{Recall, 133 detectable} & \B{Correct programs failing}\\ \hline
+\rowcolor{blue!6}\textbf{Calibrated survival (ours)} & \textbf{0.781} [0.714, 0.842] & \textbf{0.020} [0.000, 0.046] & 0.994 & \textbf{0.949} [0.909, 0.981] & \textbf{0/37} [0.00, 0.09]\\ \hline
+Derived anchor (ours) & 0.766 [0.700, 0.828] & 0.052 [0.000, 0.115] & 0.985 & 0.935 [0.890, 0.972] & 2/37 [0.01, 0.18]\\ \hline
+Golden-reference PI & 0.791 [0.727, 0.851] & 0.035 [0.021, 0.051] & 0.990 & 0.955 [0.918, 0.985] & 0/37 [0.00, 0.09]\\ \hline
+Wilson (held-out) & 0.732 [0.663, 0.798] & 0.000 & 1.000 & 0.897 [0.842, 0.943] & 0/37 [0.00, 0.09]\\ \hline
+Hoeffding (held-out) & 0.724 [0.656, 0.791] & 0.000 & 1.000 & 0.887 [0.827, 0.940] & 0/37 [0.00, 0.09]\\ \hline
+Fixed 0.15 & 0.313 [0.239, 0.380] & 0.000 & 1.000 & 0.383 [0.301, 0.474] & 0/37 [0.00, 0.09]\\ \hline
+Legacy heuristic (CLI v0) & 0.770 [0.704, 0.833] & 0.081 [0.000, 0.189] & 0.977 & 0.936 [0.892, 0.974] & 3/37 [0.02, 0.22]\\ \hline
+Compiled-volume ablation & 0.632 [0.556, 0.706] & 0.000 & 1.000 & 0.775 [0.704, 0.840] & 0/37 [0.00, 0.09]\\ \hline
+Differential-probe ablation & 0.941 [0.904, 0.973] & 0.856 [0.742, 0.950] & 0.829 & 0.992 [0.977, 1.000] & 32/37 [0.71, 0.95]\\ \hline
+No-ZKC ablation & 0.962 [0.932, 0.988] & 0.950 [0.883, 0.998] & 0.817 & 0.992 [0.977, 1.000] & 35/37 [0.82, 0.99]\\ \hline
+\end{tabularx}}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_operating_points.pdf}
+\figcap{fig:op}{Recall and false-failure rate of every strategy, 4096 shots, with 95\% cluster-bootstrap CIs (shaded band: FF $\le$ 10\%)}
+\end{figure}
+
+The calibrated survival anchor is the only strategy that combines a recall above 0.78 with no failing correct program. Its recall on the 133 detectable faults, 0.949, means that it misses only about one detectable fault in twenty; the remaining gap to 0.816 on the full suite is the detectability ceiling, not the oracle. The two ablations at the top right of Figure~\ref{fig:op} show why calibration matters: without the probe, 35 of 37 correct programs fail, and with the over-optimistic differential probe 32 of 37 fail. High recall is worthless at that false-failure rate. At the other extreme, a fixed threshold of 0.15 never fails a correct program but catches fewer than one fault in three.
+
+\para{Paired significance tests.} Table~\ref{tab:paired} compares the calibrated anchor with each alternative on the same runs. It is right on 8 circuits where held-out Wilson is wrong and never the other way ($p_{\mathrm{Holm}}=0.047$), and on 9 circuits against Hoeffding ($p_{\mathrm{Holm}}=0.027$). Against the golden-reference oracle, which runs the correct circuit on the device to set its threshold, the difference is one circuit and not significant: the recall difference is $-0.010$ [$-0.025$, $0.000$] while the false-failure difference is $-0.015$ in our favour. TempoQ thus matches the golden reference without ever running a reference circuit, which is its central practical claim.
+
+\tabcap{tab:paired}{Paired circuit-level comparison of the calibrated survival anchor with other strategies (4096 shots, exact McNemar, Holm-adjusted)}
+{\tbl\renewcommand{\arraystretch}{1.18}
+\noindent\begin{tabularx}{\textwidth}{|L{105pt}|C{52pt}|C{52pt}|C{62pt}|Y|}
+\hline
+\B{Compared with} & \B{Only ours right} & \B{Only other right} & \B{$p$ (Holm)} & \B{Recall difference [95\% CI]}\\ \hline
+Fixed 0.15 & 76 & 0 & $2\times10^{-22}$ & +0.466 [0.388, 0.545]\\ \hline
+Hoeffding (held-out) & 9 & 0 & \textbf{0.027} & +0.056 [0.026, 0.093]\\ \hline
+Wilson (held-out) & 8 & 0 & \textbf{0.047} & +0.045 [0.018, 0.078]\\ \hline
+Derived anchor & 4 & 1 & 1.00 & +0.015 [$-$0.002, 0.036]\\ \hline
+Golden-reference PI & 0 & 1 & 1.00 & $-$0.010 [$-$0.025, 0.000]\\ \hline
+\end{tabularx}}
+
+\para{Effect size.} Figure~\ref{fig:tvd} breaks recall down by how different the faulty output is from the correct one. Every strategy catches large faults (TVD $>0.5$); the strategies separate on medium faults (TVD 0.2--0.5), where the calibrated anchor reaches 0.900 against 0.815 for Wilson and 0 for the fixed threshold. Only three detectable faults have TVD below 0.2, so the low end is thin and is noted as a limitation.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_recall_tvd.pdf}
+\figcap{fig:tvd}{Recall by effect size (TVD of the fault from the correct output), detectable faults, 4096 shots}
+\end{figure}
+
+\para{Equivalent mutants and shot budget.} The ten equivalent mutants, which are not bugs, pass in 239 of 240 runs under the calibrated anchor and in all 240 under the derived anchor; without the probe all 240 fail. At 1024 shots the calibrated anchor reaches recall 0.779 [0.712, 0.840] with a false-failure rate of 0.008 and again no failing correct program, so the method does not need a large shot budget. Interestingly, the derived anchor is \emph{worse} at 4096 shots (2/37 correct programs fail) than at 1024 (0/37): with more shots the Wilson margin tightens around a biased expectation. This was the clue that its error is model bias, not sampling noise.
+
+\subsect{5.5.2 Why the Calibrated Anchor Works}
+
+Figure~\ref{fig:survival} plots, for every run of a correct program at 4096 shots, the fraction of the ideal target mass that survives on FakeBrisbane against the number of two-qubit gates after transpilation. Survival falls smoothly from about 0.97 for the shallowest circuits to about 0.72 for 3-qubit Grover with 37 compiled gates. The three noise models make very different predictions. Charging the whole Bell loss ($\varepsilon\approx0.065$) per compiled gate (dotted) predicts far too much decay: at 37 gates it predicts 8\% survival instead of 72\%, so its thresholds would be far too lenient and recall collapses (the compiled-volume ablation, recall 0.632). The differential probe (dashed), with a per-gate error of only 0.2\%, predicts far too little decay because it misses single-qubit, idle and crosstalk noise, so its thresholds sit above correct programs and 32 of 37 fail. The fitted survival model (solid; 0.74\% per compiled two-qubit gate and 1.00\% per measured bit) follows the data. The original derived anchor sits between these errors only because it counts gates on the logical circuit, where a Toffoli is one gate instead of about six; the two mistakes cancel on most circuits but not on 3-qubit Grover.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_survival.pdf}
+\figcap{fig:survival}{Observed survival of the ideal target mass versus compiled two-qubit gates, correct programs on FakeBrisbane, with three noise-model predictions}
+\end{figure}
+
+Figure~\ref{fig:margin} shows the safety margin, the measured target mass minus the threshold, for every correct-program run under both anchors. Under the derived anchor, Grover's runs straddle zero, producing all of its false failures, while QPE and QFT have margins of 0.3--0.5 that waste detection power. The calibrated anchor brings every family to a small positive margin, which is exactly what an oracle should do: as tight as possible while still passing correct programs. Its remaining false failures are on QAOA and the widest GHZ programs, discussed below.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.97\textwidth]{figures/fig_margin.pdf}
+\figcap{fig:margin}{Safety margin of correct-program runs (metric minus threshold) by family under the two anchors, 4096 shots}
+\end{figure}
+
+\subsect{5.5.3 Results by Algorithm Family}
+
+\tabcap{tab:family}{Recall and false-failure rate by family, 4096 shots, pooled runs}
+{\tbl\renewcommand{\arraystretch}{1.15}
+\noindent\begin{tabularx}{\textwidth}{|L{50pt}|C{50pt}|Y|Y|Y|Y|}
+\hline
+\B{Family} & \B{Faulty / correct} & \B{Calibrated (ours) recall / FF} & \B{Derived (ours) recall / FF} & \B{Golden PI recall / FF} & \B{Wilson recall / FF}\\ \hline
+Grover & 30 / 7 & 0.93 / \textbf{0.00} & 0.95 / 0.27 & 0.94 / 0.07 & 0.74 / 0.00\\ \hline
+DJ & 28 / 6 & 0.82 / 0.00 & 0.82 / 0.00 & 0.83 / 0.01 & 0.82 / 0.00\\ \hline
+GHZ & 27 / 6 & 0.75 / 0.06 & 0.70 / 0.00 & 0.74 / 0.02 & 0.70 / 0.00\\ \hline
+Adder & 25 / 5 & 0.64 / 0.00 & 0.64 / 0.00 & 0.65 / 0.05 & 0.64 / 0.00\\ \hline
+QPE & 24 / 6 & 0.71 / 0.00 & 0.64 / 0.00 & 0.76 / 0.03 & 0.67 / 0.00\\ \hline
+BV & 23 / 5 & 0.87 / 0.00 & 0.87 / 0.00 & 0.88 / 0.03 & 0.87 / 0.00\\ \hline
+QAOA & 3 / 1 & 1.00 / \textbf{0.38} & 1.00 / 0.00 & 1.00 / 0.04 & 1.00 / 0.00\\ \hline
+QFT & 3 / 1 & 0.00 / 0.00 & 0.00 / 0.00 & 0.00 / 0.00 & 0.00 / 0.00\\ \hline
+\end{tabularx}}
+
+Table~\ref{tab:family} shows that the families differ mainly in how many of their faults are invisible (adder: 9 of 25; DJ: 5 of 28), which caps recall below one regardless of the oracle. Two results deserve comment. On \textbf{Grover}, the calibrated anchor removes the derived anchor's 27\% false-failure rate while keeping recall at 0.93. On \textbf{QAOA}, the calibrated anchor false-fails 38\% of runs (the single QAOA program still passes by majority). QAOA uses parameterised RZZ interactions that compile differently from CNOT-based circuits and has more compiled two-qubit gates than any family the model was fitted on when QAOA is left out, so its survival is over-predicted. A per-gate-type model or a heteroscedastic residual is the next step. The QFT program's output is uniform, so no target-mass property can catch its faults; QPE was added precisely to make QFT faults visible.
+
+\subsect{5.5.4 Spec-Driven Verdicts with the Formal Cut-Point}
+
+Section 3.2 defined a cut-point that is derived purely from the user's property and a differential probe, with a false-failure bound (Theorem~\ref{thm:ff}). We evaluated this path on the original 24-circuit suite, where every property was checked to hold on the ideal statevector for correct circuits and fail for visible faults (Table~\ref{tab:spec}).
+
+\tabcap{tab:spec}{Spec-driven verdicts with the noise-adapted cut-point: 24 circuits, 10 seeds, 4096 shots in $K=8$ windows, $\alpha=0.05$}
+{\tbl\renewcommand{\arraystretch}{1.18}
+\noindent\begin{tabularx}{\textwidth}{|L{90pt}|C{70pt}|Y|Y|C{55pt}|}
+\hline
+\B{Backend} & \B{False failures} & \B{Recall (all 18 faults)} & \B{Recall (14 detectable)} & \B{Precision}\\ \hline
+FakeBrisbane & 0/60 & 140/180 = 0.778 & 140/140 = 1.000 & 1.000\\ \hline
+FakeSherbrooke & 0/60 & 139/180 = 0.772 & 139/140 = 0.993 & 1.000\\ \hline
+\end{tabularx}}
+
+On both backends the spec-driven path reaches the detectability ceiling: it catches every detectable fault in every run on FakeBrisbane and all but one run on FakeSherbrooke, with no false failures. The empirical false-failure rate (0/120) is consistent with Theorem~\ref{thm:ff}'s bound of $\alpha=0.05$. The cut-point works with the differential probe because a property's bound $t$ is usually set well below the correct program's ideal mass, which leaves room for the probe's optimism; when the differential probe is used as a \emph{tight} anchor at $p$ instead of $t$, it fails (Table~\ref{tab:main}).
+
+\subsect{5.5.5 Real IBM Hardware}
+
+Three hardware campaigns were run on 3 December 2026 with the derived anchor on the original 24-circuit suite. Table~\ref{tab:hw1} gives the first single-repetition run on \texttt{ibm\_marrakesh} side by side with the same suite on the FakeBrisbane noise model.
+
+\tabcap{tab:hw1}{First hardware run: \texttt{ibm\_marrakesh}, 24 circuits, 1 repetition, 1024 shots, derived anchor}
+{\tbl\renewcommand{\arraystretch}{1.18}
+\noindent\begin{tabularx}{\textwidth}{|Y|C{120pt}|C{120pt}|}
+\hline
+\B{Quantity} & \B{ibm\_marrakesh (real)} & \B{FakeBrisbane (Aer)}\\ \hline
+Bell-probe loss $\varepsilon$ & 0.0315 & 0.0615\\ \hline
+Correct circuits passed & 6/6 & 6/6\\ \hline
+Faulty circuits caught & 14/18 (77.8\%) & 13/18 (72.2\%)\\ \hline
+Alarm precision & 100\% & 100\%\\ \hline
+Device calibration (used qubits) & readout 0.0125, CZ 0.0021 & --\\ \hline
+\end{tabularx}}
+
+Table~\ref{tab:hw5} gives the five-repetition runs on both devices after the main branch adopted spec-derived targets, scored with the device-wide probe (the default). The two devices had very different noise on the same afternoon ($\varepsilon=0.032$ versus $0.053$), and the anchor adapted: recall was the same on both, 77.8\%, and 92.9\% on the 70 runs of count-observable faults.
+
+\tabcap{tab:hw5}{Five-repetition hardware runs (24 circuits $\times$ 5 reps $\times$ 1024 shots per device, derived anchor, device probe; Wilson 95\% CIs)}
+{\tbl\renewcommand{\arraystretch}{1.18}
+\noindent\begin{tabularx}{\textwidth}{|Y|C{125pt}|C{125pt}|}
+\hline
+\B{Quantity} & \B{ibm\_marrakesh} & \B{ibm\_fez}\\ \hline
+Bell-probe loss $\varepsilon$ & 0.0322 & 0.0525\\ \hline
+False failures (correct runs) & 5/30 = 16.7\% [7.3, 33.6] & 0/30 = 0\% [0, 11.4]\\ \hline
+Recall (all faulty runs) & 70/90 = 77.8\% [68.2, 85.1] & 70/90 = 77.8\% [68.2, 85.1]\\ \hline
+Recall (count-observable faults) & 65/70 = 92.9\% & 65/70 = 92.9\%\\ \hline
+Alarm precision & 93.3\% [85.3, 97.1] & 100\% [94.8, 100]\\ \hline
+\end{tabularx}}
+
+Figure~\ref{fig:hw} shows the per-family results of the earlier five-repetition campaign. Bernstein--Vazirani, Deutsch--Jozsa and Grover were perfect on both devices (30 of 30 correct runs passed and 90 of 90 faulty runs caught). QFT faults were never caught (0 of 30), as predicted by the detectability analysis. On \texttt{ibm\_marrakesh}, all five false failures were on the 6-qubit GHZ program: the threshold (0.836) was above the correct program's mean (0.790) because the device-wide probe runs on the chip's first coupled pair, while the GHZ circuit was placed on qubits whose CZ errors were 0.0034--0.0036, well above the device mean of 0.0021.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_hardware.pdf}
+\figcap{fig:hw}{Per-family hardware results, five repetitions on two IBM processors (campaign 2)}
+\end{figure}
+
+\para{A negative result: the layout-aware probe.} The GHZ failures suggested a hypothesis (H4): run the probe on the circuit's own qubit pairs and count the volume on the routed circuit. We implemented it and scored the same counts with both probe modes (Figure~\ref{fig:layout}). The hypothesis was \textbf{rejected}: the layout probe lowered recall by about ten points on both devices (from 77.8\% to 66.7\% on marrakesh and to 67.8\% on fez) and did not reduce false failures. The cause is the same mismatch seen in Figure~\ref{fig:survival}: the Bell loss bundles two readouts with one gate, so charging it per \emph{executed} two-qubit gate over-discounts deep routed circuits; the QAOA threshold on marrakesh dropped from 0.721 to 0.171, letting its faults pass. The device probe remains the default, and the layout mode is available as an option. The lesson carried into the calibrated anchor: separate readout loss from gate loss before charging per gate.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/fig_layout_probe.pdf}
+\figcap{fig:layout}{Hardware recall with the device-wide and the layout-aware probe on the same counts (Wilson 95\% CIs)}
+\end{figure}
+
+\subsect{5.5.6 Comparison with State-of-the-Art Work}
+
+Table~\ref{tab:sota} positions TempoQ against the closest existing approaches. The comparison is qualitative where the tools answer different questions. Quantitatively, against an ideal equivalence checker: on the original 18 faults QCEC \rc{burgholzer2021} flags 17 as non-equivalent, including the phase-only faults that TempoQ cannot see, but it needs the correct circuit as a reference and says nothing about a noisy run. Against data-driven statistical thresholds in the style of statistical assertions \rc{huang2019} (our Wilson and Hoeffding baselines), TempoQ is significantly better (Table~\ref{tab:paired}).
+
+\tabcap{tab:sota}{Comparison with related state-of-the-art approaches}
+{\fontsize{9.5}{11}\selectfont\renewcommand{\arraystretch}{1.15}
+\noindent\begin{tabularx}{\textwidth}{|L{88pt}|C{44pt}|C{44pt}|C{46pt}|C{44pt}|Y|}
+\hline
+\B{Approach} & \B{Judges noisy runs} & \B{Adapts to device noise} & \B{Temporal spec} & \B{Needs reference} & \B{Main limitation}\\ \hline
+QCEC equivalence \rc{burgholzer2021} & No & No & No & Yes & Ideal semantics only\\ \hline
+Quantum model checking \rc{ying2021} & No & No & Yes & No & State-space cost; ideal semantics\\ \hline
+Statistical assertions \rc{huang2019} & Yes & No & No & No & Fixed significance; noise-free expectation\\ \hline
+Property-based testing \rc{honarvar2020}, \rc{pontolillo2025} & Partly & No & No & No & Fixed tolerances; many shots\\ \hline
+Metamorphic testing \rc{paltenghi2023} & Partly & No & No & Relation & Tests the platform, not a program's spec\\ \hline
+Golden-reference PI (our baseline) & Yes & Yes & No & Yes (device runs) & Doubles device time\\ \hline
+\rowcolor{blue!6}\textbf{TempoQ (ours)} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{No} & Phase-only faults invisible\\ \hline
+\end{tabularx}}
+
+\subsect{5.5.7 Threats to Validity}
+
+\para{Internal validity.} Ground truth does not depend on any noisy run: every label is computed from the exact statevector, and the code that assigns labels is separate from the code under test. All seeds (circuit generation, transpilation, simulation, bootstrap) are fixed and recorded, and each strategy is scored on the same counts, so differences between strategies cannot come from sampling luck in one arm. The calibrated anchor never sees the family of the circuit being judged (leave-one-family-out), which rules out fitting to the test data.
+
+\para{Construct validity.} Apart from the 18 hand-written faults, faults are synthetic mutations (gate deletion, replacement and insertion, control/target swap, qubit retargeting, angle perturbation) rather than bugs taken from real projects. The operators follow those of Muskit and QMutPy \rc{mendiluze2021}, \rc{fortunato2022}, which were designed to imitate real quantum bugs, but the mix of fault types in practice may differ. Total-variation distance is used as the effect size because it is the quantity a measurement-based oracle can observe; faults that matter only for phase-sensitive uses are therefore counted as undetectable rather than as missed.
+
+\para{External validity.} The 210-circuit evaluation uses calibrated noise models of two IBM devices, not the devices themselves. The hardware study covers 24 circuits on two Heron r2 processors and used the derived anchor, not the calibrated one. Circuits have at most 16 qubits. Results may not transfer to other hardware families (trapped ions, neutral atoms), to much deeper circuits, or to days on which the device has drifted far from its calibration.
+
+\para{Conclusion validity.} Runs of the same circuit are correlated, so all intervals use a cluster bootstrap over circuits and circuit-level tests use exact methods; pairwise comparisons are Holm-corrected. The sample of correct programs is the binding constraint: zero false failures out of 37 has a one-sided 97.5\% Clopper--Pearson upper bound of 9.5\%, which supports the claim ``below 10\%'' and no stronger one. Growing the correct-program set is the most direct way to tighten this bound.
+
+\sect{5.6 Inferences Drawn}
+
+\begin{enumerate}[leftmargin=2em,itemsep=3pt,topsep=2pt]
+\item \textbf{Calibration is necessary, and how it is used matters as much as whether it is used.} Removing the probe fails 35 of 37 correct programs; using an over-optimistic probe fails 32. The calibrated survival anchor, which learns per-gate and per-bit losses from other programs, fails none.
+\item \textbf{A reference circuit is not needed.} The calibrated anchor statistically ties a golden-reference oracle that runs the correct circuit on the device, at roughly half the device cost.
+\item \textbf{Noise-adaptive thresholds beat static statistical ones.} The calibrated anchor is significantly better than held-out Wilson and Hoeffding thresholds after Holm correction, with gains concentrated on medium-sized faults.
+\item \textbf{Measurement has a ceiling.} 18\% of realistic faults are invisible to any computational-basis oracle. Reporting recall on detectable faults (0.949) alongside all faults (0.781) is essential for an honest picture.
+\item \textbf{Simulator conclusions transfer to hardware.} On two real processors with a factor-of-two difference in noise, recall was 77.8\% on both, and the same families were perfect or invisible as in simulation.
+\item \textbf{Model bias, not sampling, limits the anchor.} More shots made the derived anchor worse on Grover, and the remaining false failures (QAOA, wide GHZ) are on circuits outside the fitted range. Better noise models, not more shots, are the lever.
+\item \textbf{Plausible improvements must be tested.} The layout-aware probe looked principled and made results worse. Pre-stating hypotheses and scoring on paired data caught this.
+\end{enumerate}
+
+\sect{5.7 Validation of Objectives}
+
+Table~\ref{tab:validation} maps each objective approved in Section 1.7 to the evidence in this report that shows it was met.
+
+\tabcap{tab:validation}{Validation of the approved objectives}
+{\tbl\renewcommand{\arraystretch}{1.18}
+\noindent\begin{tabularx}{\textwidth}{|C{24pt}|L{120pt}|C{48pt}|Y|}
+\hline
+\B{No.} & \B{Objective} & \B{Status} & \B{Evidence}\\ \hline
+O1 & Literature survey of quantum software verification, QFA and LTL & Achieved & 24 papers surveyed by four members (Table~\ref{tab:litsurvey}); six research gaps with references (Section 1.3).\\ \hline
+O2 & Verification framework grounded in the QFA--LTL relationship & Achieved & Formal semantics building on Bhatia and Kumar: device as word producer, star-free fragment, counter-free monitor, false-failure bound, detectability ceiling (Section 3.2); layered architecture (Section 4.1).\\ \hline
+O3 & Define and implement LTL in the framework & Achieved & $\mathbf{F}$, $\mathbf{G}$, $\mathbf{F}_{\le k}$, $\mathbf{G}_{\le k}$ over multi-basis probability predicates; Lark parser, monitor automata and windowed monitor with soundness tests (Sections 4.2, 5.3.2).\\ \hline
+O4 & Evaluate with representative benchmarks and baselines & Achieved & 210-circuit suite with exact ground truth; ten strategies; significant wins over Wilson and Hoeffding; tie with golden reference; real hardware on two IBM processors (Section 5.5).\\ \hline
+O5 & Functional software prototype & Achieved & Library, CLI, web console with landing page and guided demos, REST API, IBM runner, oracle generator, Docker image; 207 passing tests (Sections 5.3--5.4).\\ \hline
+\end{tabularx}}

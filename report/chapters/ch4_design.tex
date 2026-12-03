@@ -1,0 +1,283 @@
+%==============================================================
+% CHAPTER 4: DESIGN SPECIFICATIONS
+%==============================================================
+\clearpage\addtoc{4pt}{\B{4 - DESIGN SPECIFICATIONS}}
+\pghead{DESIGN SPECIFICATIONS}
+\vspace{-14pt}
+\sect{4.1 System Architecture}
+
+TempoQ is organised in five layers with one-way dependencies (Figure~\ref{fig:arch}). The \emph{interface layer} accepts requests from the CLI, the web console and the Python API. The \emph{specification layer} turns the property text into a parsed predicate and a monitor automaton. The \emph{circuit layer} loads the circuit, decomposes it and computes its exact ideal distribution. The \emph{noise and execution layer} calibrates the backend, computes the anchor and runs the circuit on Aer or IBM hardware. The \emph{verdict and reporting layer} evaluates the monitor over the shot windows and produces the verdict, the JSON report and the explanation. The experiment harness sits beside the pipeline and reuses the same components, so that the numbers in Chapter 5 come from the same code a user runs.
+
+\begin{figure}[!htb]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=5pt]}, line width=0.6pt,
+  comp/.style={draw=#1!55!black, rounded corners=3pt, fill=white, align=center, minimum height=1.2cm, text width=2.9cm, inner sep=3pt},
+  band/.style={draw=none, fill=#1!9, rounded corners=5pt, minimum width=13.0cm, minimum height=1.65cm},
+  tag/.style={fill=#1!65!black, text=white, rounded corners=5pt, align=center, font=\footnotesize\bfseries, minimum width=2.3cm, minimum height=1.65cm, text width=2.1cm},
+  flow/.style={->, draw=black!60},
+  down/.style={->, draw=black!55, line width=1.3pt}]
+% ---- y positions of the five layers
+\def\yA{0}\def\yB{-2.2}\def\yC{-4.4}\def\yD{-6.6}\def\yE{-8.8}
+% ---- bands and layer tags
+\foreach \y/\c/\t in {\yA/gray/Interface, \yB/blue/Specification, \yC/teal/Circuit, \yD/orange/Noise and execution, \yE/violet/Verdict and reporting}{
+  \node[band=\c] at (9.25,\y) {};
+  \node[tag=\c] at (1.25,\y) {\t};
+}
+% ---- interface
+\node[comp=gray] (cli) at (4.45,\yA) {\texttt{verify.py}\\CLI};
+\node[comp=gray] (web) at (7.65,\yA) {Web console\\landing, \texttt{/app}};
+\node[comp=gray] (api) at (10.85,\yA) {FastAPI\\REST API v1};
+\node[comp=gray] (lib) at (14.05,\yA) {Python API\\{\scriptsize\texttt{UniversalVerifier}}};
+% ---- specification
+\node[comp=blue] (parse) at (4.45,\yB) {LTL parser\\Lark grammar};
+\node[comp=blue] (ast) at (7.65,\yB) {Property AST\\$(\mathit{op}, T, \bowtie, t)$};
+\node[comp=blue] (spec) at (10.85,\yB) {SpecQFABuilder\\counter-free DFA};
+% ---- circuit
+\node[comp=teal] (load) at (4.45,\yC) {Circuit loader\\QASM, Python, preset};
+\node[comp=teal] (dec) at (7.65,\yC) {Decomposer\\native gate set};
+\node[comp=teal] (cqfa) at (10.85,\yC) {CircuitQFA\\exact $p_{\mathrm{ideal}}$};
+% ---- noise and execution
+\node[comp=orange] (probe) at (4.45,\yD) {ZKC Bell probe\\device error $\varepsilon$};
+\node[comp=orange] (anchor) at (7.65,\yD) {Threshold strategy\\anchor $\tau$};
+\node[comp=orange] (sim) at (10.85,\yD) {SimulatorRunner\\Aer + fake backends};
+\node[comp=orange] (ibm) at (14.05,\yD) {IBMRunner\\Qiskit Runtime};
+% ---- verdict and reporting
+\node[comp=violet] (mon) at (4.45,\yE) {TemporalMonitor\\windows $\to$ letters};
+\node[comp=violet] (ver) at (7.65,\yE) {Verdict logic\\PASS / FAIL};
+\node[comp=violet] (exp) at (10.85,\yE) {Explainer\\why it passed/failed};
+\node[comp=violet] (rep) at (14.05,\yE) {Reports, history\\JSON / CSV / MD};
+% ---- flow inside each layer (short horizontal arrows only)
+\draw[flow] (web) -- (api); \draw[flow] (api) -- (lib);
+\draw[flow] (parse) -- (ast); \draw[flow] (ast) -- (spec);
+\draw[flow] (load) -- (dec); \draw[flow] (dec) -- (cqfa);
+\draw[flow] (probe) -- (anchor);
+\draw[flow] (mon) -- (ver); \draw[flow] (ver) -- (exp); \draw[flow] (exp) -- (rep);
+% ---- flow between layers (straight arrows down the tag column)
+\foreach \a/\b in {\yA/\yB, \yB/\yC, \yC/\yD, \yD/\yE}{
+  \draw[down] (1.25,\a-0.83) -- (1.25,\b+0.83);
+}
+% ---- experiment harness
+\node[draw=black!45, dashed, rounded corners=5pt, fill=yellow!7, align=center, text width=2.1cm, minimum height=10.45cm, font=\footnotesize] (h) at (17.15,-4.4)
+  {\textbf{Experiment}\\\textbf{harness}\\[10pt]reuses\\every layer\\[10pt]210-circuit\\suite\\[10pt]bootstrap,\\McNemar,\\Holm\\[10pt]IBM\\hardware\\campaigns};
+\end{tikzpicture}}
+\figcap{fig:arch}{System architecture of TempoQ (block diagram)}
+\end{figure}
+
+The design follows three principles. \textbf{The specification is authoritative}: target outcomes, comparison direction and bound all come from the parsed property, so the CLI cannot disagree with the property it was given. \textbf{The threshold is fixed before the run is seen}: the probe and the anchor are computed before the circuit's own counts are read, which prevents any form of peeking. \textbf{Strategies are pluggable}: every threshold rule implements the same \texttt{ThresholdStrategy} interface (Figure~\ref{fig:class}), so new anchors and baselines are scored on identical data.
+
+\sect{4.2 Design Level Diagrams}
+
+\para{Class diagram.} Figure~\ref{fig:class} shows the main classes of the core library. \texttt{UniversalVerifier} orchestrates a verification. It uses \texttt{parse\_ltl} and \texttt{SpecQFABuilder} for the specification, \texttt{compile\_circuit} (returning a \texttt{CircuitQFA}) for the ideal model, a runner (\texttt{SimulatorRunner} or \texttt{IBMRunner}) for execution, a \texttt{ThresholdStrategy} for the anchor and \texttt{TemporalMonitor} for the windowed evaluation. Results are normalised into \texttt{IBMJobResult} objects regardless of where they ran, so the rest of the pipeline does not need to know.
+
+\begin{figure}[!htb]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=5pt]}, line width=0.55pt,
+  cls/.style={draw=blue!45!black, rectangle split, rectangle split parts=3, rectangle split part fill={blue!10,white,white}, align=left, text width=3.7cm, inner sep=3pt, anchor=north},
+  inh/.style={-{Triangle[open, length=7pt, width=7pt]}},
+  rel/.style={->, draw=black!70},
+  lbl/.style={font=\scriptsize\itshape, text=black!70, fill=white, inner sep=1.5pt}]
+\def\cA{0}\def\cB{5.5}\def\cC{11.0}\def\cD{16.5}
+\def\rA{0}\def\rB{-3.6}\def\rC{-7.6}\def\rD{-10.5}
+% row 1: parsing and execution back ends
+\node[cls] (lt) at (\cA,\rA) {\textbf{parse\_ltl()}\nodepart{second}Lark grammar\nodepart{third}$\to$ operator, predicate,\\\phantom{$\to$} targets $T$, $\bowtie$, $t$};
+\node[cls] (ib) at (\cB,\rA) {\textbf{IBMRunner}\nodepart{second}service, backend\nodepart{third}+ execute\_benchmark()\\+ run\_probe()};
+\node[cls] (sr) at (\cC,\rA) {\textbf{SimulatorRunner}\nodepart{second}AerSimulator, fake backend\nodepart{third}+ execute\_benchmark()};
+\node[cls] (jr) at (\cD,\rA) {\textbf{IBMJobResult}\nodepart{second}counts, shots, job\_id\\backend, metadata\nodepart{third}+ to\_dict()};
+% row 2: orchestrator in the centre
+\node[cls] (cq) at (\cA,\rB) {\textbf{CircuitQFA}\nodepart{second}amplitudes, transitions\\truncation\_error\nodepart{third}+ apply\_gate()\\+ probabilities()};
+\node[cls, rectangle split part fill={blue!22,white,white}] (uv) at (\cB,\rB) {\textbf{UniversalVerifier}\nodepart{second}backend, shots, seed\\anchor: str\nodepart{third}+ verify(circuit, spec)\\- \_calibrate\_noise\_floor()\\- \_compute\_threshold()};
+\node[cls] (ts) at (\cC,\rB) {\textbf{\guillemotleft abstract\guillemotright\ ThresholdStrategy}\nodepart{second}name: str\nodepart{third}+ compute\_threshold(\\\quad circuit, $\varepsilon$, $p$, $N$)};
+\node[cls] (bl) at (\cD,\rB) {\textbf{Baselines}\nodepart{second}Fixed, Wilson, Hoeffding\\NoZKC, AdaptiveZKC\nodepart{third}+ compute\_threshold()};
+% row 3: monitoring and concrete strategies
+\node[cls] (sq) at (\cA,\rC) {\textbf{SpecQFABuilder}\nodepart{second}parsed spec\nodepart{third}+ build(): states,\\\quad accepting, violating};
+\node[cls] (tm) at (\cB,\rC) {\textbf{TemporalMonitor}\nodepart{second}spec\_qfa, targets, $\tau$\\window size\nodepart{third}+ process\_trace(shots)\\+ get\_diagnostic()};
+\node[cls] (da) at (\cC,\rC) {\textbf{DerivedAnchor}\nodepart{second}z, min\_floor\nodepart{third}+ bounds()};
+\node[cls] (sc) at (\cD,\rC) {\textbf{SpecCutpoint}\nodepart{second}spec $t$, $\bowtie$, $f$\nodepart{third}+ noise-adapted $\tau$};
+% row 4
+\node[cls] (dr) at (\cC,\rD) {\textbf{DerivedAnchorRobust}\nodepart{second}$\alpha$, n\_probe\nodepart{third}+ exact binomial quantile};
+% ---- associations (orthogonal, routed through the gaps)
+\def\hA{-0.28}
+\draw[rel] (uv.west |- 0,\rB+\hA) -- node[lbl, above=1pt]{$p_{\mathrm{ideal}}$} (cq.east |- 0,\rB+\hA);
+\draw[rel] (uv.east |- 0,\rB+\hA) -- node[lbl, above=1pt]{uses} (ts.west |- 0,\rB+\hA);
+\draw[rel] (uv.north) -- node[lbl, right=1pt]{runs on} (ib.south);
+\draw[rel] (uv.south) -- node[lbl, right=1pt]{feeds shots} (tm.north);
+\draw[rel] (tm.west |- 0,\rC+\hA) -- node[lbl, above=1pt]{reads DFA} (sq.east |- 0,\rC+\hA);
+\draw[rel] (\cB-1.2,\rB) -- (\cB-1.2,\rB+0.6) -| node[lbl, pos=0.25, above=1pt]{parses spec} (lt.south);
+\draw[rel] (sr.east |- 0,\rA+\hA) -- node[lbl, above=1pt]{returns} (jr.west |- 0,\rA+\hA);
+% ---- inheritance
+\draw[inh] (sr.west |- 0,\rA+\hA) -- (ib.east |- 0,\rA+\hA);
+\draw[inh] (bl.west |- 0,\rB+\hA) -- (ts.east |- 0,\rB+\hA);
+\draw[inh] (da.north) -- (ts.south);
+\draw[inh] (sc.north) |- ($(ts.south)+(0,-0.45)$) -- (ts.south);
+\draw[inh] (dr.north) -- (da.south);
+\end{tikzpicture}}
+\figcap{fig:class}{Class diagram of the TempoQ core library}
+\end{figure}
+
+\para{Sequence diagram.} Figure~\ref{fig:seq} shows the order of calls in one verification. The ordering constraint that matters is that the probe and the anchor are computed \emph{before} the circuit's counts are read. The ideal probability comes from the circuit's semantics, never from a noisy run.
+
+\begin{figure}[!htb]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=5pt]}]
+\foreach \x/\n in {0/User, 3.0/Verifier, 6.0/Parser + Monitor, 9.0/CircuitQFA, 12.0/Backend, 15.0/Threshold, 18.0/Explainer} {
+  \node[draw=blue!50!black, rounded corners=2pt, fill=blue!8, minimum width=2.4cm, minimum height=0.65cm] at (\x,0) {\textbf{\n}};
+  \draw[dashed, gray!70] (\x,-0.35) -- (\x,-10.7);
+}
+\newcommand{\msg}[4]{\draw[->] (#1,#3) -- node[above=1pt, fill=white, inner sep=1.5pt]{#4} (#2,#3);}
+\newcommand{\ret}[4]{\draw[->, dashed, draw=black!70] (#1,#3) -- node[above=1pt, fill=white, inner sep=1.5pt]{#4} (#2,#3);}
+\msg{0}{3.0}{-1.00}{verify($C$, $\varphi$, $N$)}
+\msg{3.0}{6.0}{-1.70}{parse\_ltl($\varphi$)}
+\ret{6.0}{3.0}{-2.40}{predicate, monitor DFA}
+\msg{3.0}{9.0}{-3.10}{compile\_circuit(circuit)}
+\ret{9.0}{3.0}{-3.80}{$p_{\mathrm{ideal}} = \sum_{b\in T}|\langle b|U|0\rangle|^2$}
+\msg{3.0}{12.0}{-4.50}{transpile; run Bell probe (4096 shots)}
+\ret{12.0}{3.0}{-5.20}{$\varepsilon$, compiled $N_{2q}$}
+\msg{3.0}{15.0}{-5.90}{compute\_threshold($\varepsilon$, $p_{\mathrm{ideal}}$, $V$, $N$)}
+\ret{15.0}{3.0}{-6.60}{anchor $\tau$ (fixed before the run)}
+\msg{3.0}{12.0}{-7.30}{execute(circuit, $N$ shots, seed)}
+\ret{12.0}{3.0}{-8.00}{counts / shot record}
+\msg{3.0}{6.0}{-8.70}{process\_trace($\tau$)}
+\ret{6.0}{3.0}{-9.40}{accept / violate}
+\msg{3.0}{18.0}{-10.10}{explain(report)}
+\ret{3.0}{0}{-10.80}{verdict + report}
+\end{tikzpicture}}
+\figcap{fig:seq}{Sequence diagram of one verification run}
+\end{figure}
+
+\para{Monitor automata.} Figure~\ref{fig:automata} shows the four monitor automata built by \texttt{SpecQFABuilder}. Each is the minimal counter-free DFA of the corresponding star-free language in Proposition~\ref{prop:starfree}. For $\mathbf{F}\pi$ the monitor waits in $q_0$ until a $\mathsf{sat}$ letter moves it to the absorbing accepting state. For $\mathbf{G}\pi$ it stays in the accepting state until an $\mathsf{unsat}$ letter moves it to the absorbing violating state. The bounded forms count windows up to $k$; a run that ends before a decision is judged by the state it ends in (finite-trace semantics).
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[>={Stealth}, shorten >=1pt, node distance=1.75cm, auto, font=\scriptsize,
+  every state/.style={minimum size=0.8cm, inner sep=1pt, fill=blue!5}]
+\begin{scope}
+\node[state, initial, initial text=] (a0) {$q_0$};
+\node[state, accepting, right=of a0, fill=green!12] (a1) {$q_{\mathrm{acc}}$};
+\path[->] (a0) edge[loop above] node {$u$} () (a0) edge node {$s$} (a1) (a1) edge[loop above] node {$s,u$} ();
+\node[below=0.25cm of a0, xshift=0.9cm, font=\small] {(a) $\mathbf{F}\,\pi$};
+\end{scope}
+\begin{scope}[xshift=6.6cm]
+\node[state, initial, accepting, initial text=, fill=green!12] (b0) {$q_0$};
+\node[state, right=of b0, fill=red!12] (b1) {$q_{\mathrm{viol}}$};
+\path[->] (b0) edge[loop above] node {$s$} () (b0) edge node {$u$} (b1) (b1) edge[loop above] node {$s,u$} ();
+\node[below=0.25cm of b0, xshift=0.9cm, font=\small] {(b) $\mathbf{G}\,\pi$};
+\end{scope}
+\begin{scope}[yshift=-3.9cm]
+\node[state, initial, initial text=] (c0) {$q_0$};
+\node[state, right=1.25cm of c0] (c1) {$q_1$};
+\node[right=0.55cm of c1] (cd) {$\cdots$};
+\node[state, right=0.55cm of cd] (ck) {$q_k$};
+\node[state, accepting, above=0.9cm of c1, fill=green!12] (ca) {$q_{\mathrm{acc}}$};
+\node[state, below=0.75cm of ck, fill=red!12] (cv) {$q_{\mathrm{viol}}$};
+\path[->] (c0) edge node {$u$} (c1) (c1) edge node {$u$} (cd) (cd) edge node {$u$} (ck)
+  (c0) edge node {$s$} (ca) (c1) edge node[right] {$s$} (ca) (ck) edge[bend right=20] node[above right] {$s$} (ca)
+  (ck) edge node {$u$} (cv) (ca) edge[loop left] node {$s,u$} () (cv) edge[loop left] node {$s,u$} ();
+\node[below=0.75cm of c1, font=\small] {(c) $\mathbf{F}_{\le k}\,\pi$};
+\end{scope}
+\begin{scope}[xshift=7.4cm, yshift=-3.9cm]
+\node[state, initial, initial text=, fill=green!12, accepting] (d0) {$q_0$};
+\node[state, right=1.25cm of d0, fill=green!12, accepting] (d1) {$q_1$};
+\node[right=0.55cm of d1] (dd) {$\cdots$};
+\node[state, accepting, right=0.55cm of dd, fill=green!12] (dk) {$q_{\mathrm{acc}}$};
+\node[state, above=0.9cm of d1, fill=red!12] (dv) {$q_{\mathrm{viol}}$};
+\path[->] (d0) edge node {$s$} (d1) (d1) edge node {$s$} (dd) (dd) edge node {$s$} (dk)
+  (d0) edge node {$u$} (dv) (d1) edge node[right] {$u$} (dv) (dk) edge[loop below] node {$s,u$} () (dv) edge[loop left] node {$s,u$} ();
+\node[below=0.75cm of d1, font=\small] {(d) $\mathbf{G}_{\le k}\,\pi$};
+\end{scope}
+\end{tikzpicture}
+\figcap{fig:automata}{Monitor automata for the four operators ($s=\mathsf{sat}$, $u=\mathsf{unsat}$; double circles are accepting)}
+\end{figure}
+
+\para{Data flow.} Figure~\ref{fig:dfd} is a level-1 data-flow diagram of the verification. The two external data stores are the device characterisation (used only by the calibrated anchor) and the run history (used by the console).
+
+\begin{figure}[!htb]
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=5pt]}, line width=0.55pt,
+  flow/.style={->, draw=black!75},
+  lab/.style={font=\footnotesize\itshape, inner sep=2pt},
+  proc/.style={draw=blue!50!black, circle, fill=blue!7, align=center, minimum size=1.8cm, inner sep=1pt},
+  ext/.style={draw, fill=gray!14, align=center, minimum width=1.9cm, minimum height=0.95cm},
+  store/.style={draw=none, fill=yellow!8, align=center, minimum width=3.4cm, minimum height=0.7cm, path picture={\draw (path picture bounding box.north west) -- (path picture bounding box.north east) (path picture bounding box.south west) -- (path picture bounding box.south east);}}]
+\node[ext] (u) at (0,0.5) {User};
+\node[proc] (p1) at (3.8,2.4) {1.0\\Parse\\spec};
+\node[proc] (p2) at (3.8,-1.4) {2.0\\Compute\\ideal $p$};
+\node[proc] (p3) at (8.4,-1.4) {3.0\\Calibrate\\+ anchor};
+\node[proc] (p4) at (13.0,-1.4) {4.0\\Execute\\circuit};
+\node[proc] (p5) at (13.0,2.4) {5.0\\Monitor\\+ verdict};
+\node[proc] (p6) at (17.6,2.4) {6.0\\Explain\\+ report};
+\node[ext] (u2) at (22.4,2.4) {User};
+\node[ext] (b) at (17.6,-1.4) {Backend\\(Aer / IBM)};
+\node[store] (s1) at (8.4,-4.3) {D1\enspace Device characterisation};
+\node[store] (s2) at (17.6,4.7) {D2\enspace Run history};
+\draw[flow] (u) -- node[lab, above, sloped]{property text} (p1);
+\draw[flow] (u) -- node[lab, below, sloped]{circuit} (p2);
+\draw[flow] (p1) -- node[lab, left]{targets $T$} (p2);
+\draw[flow] (p2) -- node[lab, above]{$p$} (p3);
+\draw[flow] (s1) -- node[lab, left]{$\hat A,\hat B,\hat\sigma$} (p3);
+\draw[flow] (p3) -- node[lab, above]{transpiled $C$} (p4);
+\draw[flow, <->] (p4) -- node[lab, above]{jobs / counts} (b);
+\draw[flow, <->] (p3.-50) -- (p3.-50 |- 0,-3.1) -- node[lab, below]{probe job / $\varepsilon$} (b.south |- 0,-3.1) -- (b.south);
+\draw[flow] (p4) -- node[lab, right]{shot windows} (p5);
+\draw[flow] (p3) -- node[lab, above, sloped]{anchor $\tau$} (p5);
+\draw[flow] (p1) -- node[lab, above]{monitor DFA} (p5);
+\draw[flow] (p5) -- node[lab, above]{verdict} (p6);
+\draw[flow] (p6) -- node[lab, above]{report + why} (u2);
+\draw[flow] (p6) -- node[lab, right]{run record} (s2);
+\end{tikzpicture}}
+\figcap{fig:dfd}{Level-1 data-flow diagram of a verification}
+\end{figure}
+
+\sect{4.3 User Interface Diagrams}
+
+The web product has two pages: a landing page at \texttt{/} that explains the idea and links to demonstrations, and the verification console at \texttt{/app}. Figure~\ref{fig:uimap} shows the navigation between them, and Figure~\ref{fig:wire} the layout of the console. The console was designed so that a first-time visitor can produce and understand a verdict in under a minute: the left half shows the measurement and the anchor on one gauge, the right half holds the controls, and everything below explains the result.
+
+\begin{figure}[!htb]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=5pt]}, line width=0.55pt,
+  pg/.style={draw=blue!50!black, rounded corners=3pt, fill=blue!7, align=center, text width=3.3cm, minimum height=1.1cm},
+  sec/.style={draw=gray!60, rounded corners=2pt, fill=white, align=center, text width=2.3cm, minimum height=0.95cm},
+  lab/.style={font=\footnotesize\itshape, fill=white, inner sep=1.5pt}]
+\node[pg] (land) at (0,0) {\textbf{Landing page} \texttt{/}\\why, how, results};
+\node[pg] (app) at (6.2,0) {\textbf{Console} \texttt{/app}};
+\node[pg] (docs) at (12.4,0) {\textbf{API docs} \texttt{/docs}};
+\node[pg] (demo) at (3.1,-2.1) {\textbf{Guided demo}\\\texttt{/app?demo=<id>}};
+\draw[->] (land) -- node[lab, above=2pt]{open the console} (app);
+\draw[->] (app) -- node[lab, above=2pt]{API reference} (docs);
+\draw[->] (land.south) |- node[lab, pos=0.25, left=2pt]{watch a bug} (demo.west);
+\draw[->] (demo.east) -| node[lab, pos=0.25, below=2pt]{auto-runs} ($(app.south)+(-0.6,0)$);
+\foreach \i/\t in {0/Mode: preset or custom, 1/Run verification, 2/Why it passed, 3/Circuit trace, 4/History and export} {
+  \node[sec] (s\i) at (1.0+\i*2.85,-4.4) {\t};
+}
+\begin{scope}[on background layer]
+\node[draw=gray!60, dashed, rounded corners=4pt, fill=gray!5, fit=(s0)(s4), inner sep=7pt] (grp) {};
+\end{scope}
+\node[font=\footnotesize\bfseries, anchor=south west, text=gray!60!black] at (grp.north west) {Sections of the console};
+\coordinate (xg) at ($(app.south)+(0.6,0)$); \draw[->] (xg) -- (xg |- grp.north);
+\end{tikzpicture}}
+\figcap{fig:uimap}{Navigation map of the web product}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[font=\scriptsize, box/.style={draw, fill=#1, align=center}, box/.default=white]
+\draw[thick, rounded corners=3pt] (0,0) rectangle (13,8.3);
+\node[box=gray!10, minimum width=13cm, minimum height=0.6cm, anchor=north west] at (0,8.3) {\textbf{TempoQ} \quad Noise-adaptive circuit verification \hfill Overview $\cdot$ Demos $\cdot$ History $\cdot$ Circuit trace $\cdot$ Method $\cdot$ API};
+\node[box=blue!4, minimum width=7.4cm, minimum height=4.3cm, anchor=north west] (g) at (0.2,7.5) {};
+\node[anchor=north west, font=\scriptsize\bfseries] at (0.35,7.45) {ADAPTIVE ANCHOR COMPARATOR};
+\draw[thick] (2.1,4.3) arc (180:0:1.8);
+\node at (3.9,5.0) {measured value vs anchor $\tau$};
+\node[box=white, minimum width=7.2cm, minimum height=0.5cm] at (3.9,3.55) {Measured probability \ $|$\ Adaptive anchor\ $|$\ Calibration loss $\varepsilon$};
+\node[box=orange!6, minimum width=5.0cm, minimum height=4.3cm, anchor=north west, text width=4.8cm, align=left] at (7.8,7.5) {\textbf{Quantum verification.}\\[3pt] Mode \hfill [Preset $|$ Custom $|$ Your circuit]\\[2pt] Circuit \hfill [GHZ state \ $\vee$]\\[2pt] Property \hfill \texttt{F(prob(|111>) > 0.45)}\\[2pt] Shots \hfill [1,024 $\vee$]\\[2pt] Noise model \hfill [Fake Brisbane $\vee$]\\[2pt] Injected noise \hfill [slider 0--100\%]\\[6pt] \colorbox{red!60!black}{\textcolor{white}{\ Run verification $\rightarrow$ \ }}};
+\node[box=gray!6, minimum width=12.6cm, minimum height=0.8cm] at (6.5,2.6) {GUIDED DEMOS: clean pass $\cdot$ injected errors caught $\cdot$ real bug caught $\cdot$ impossible spec flagged $\cdot$ upper-bound property};
+\node[box=red!4, minimum width=6.2cm, minimum height=1.6cm, text width=6cm, align=left] at (3.35,1.1) {\textbf{WHY IT PASSED / FAILED}\\headline, distance in standard errors,\\shots to flip, five-step derivation};
+\node[box=blue!4, minimum width=6.2cm, minimum height=1.6cm, text width=6cm, align=left] at (9.65,1.1) {\textbf{RUN EVIDENCE / CIRCUIT TRACE / HISTORY}\\shot distribution, layer-by-layer trace,\\JSON report, CSV and Markdown export};
+\end{tikzpicture}
+\figcap{fig:wire}{Wireframe of the verification console}
+\end{figure}
+
+The interface follows the warm, vintage scientific style chosen for the TempoQ brand: a night-blue and amber palette, Bricolage Grotesque for headings, Newsreader for body text and IBM Plex Mono for numbers and properties. All motion is switched off when the operating system asks for reduced motion, and the controls are standard form elements. Section 5.3.4 shows screenshots of the implemented pages.

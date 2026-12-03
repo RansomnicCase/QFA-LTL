@@ -1,0 +1,271 @@
+%==============================================================
+% TempoQ: Capstone Project Report, End-Semester Evaluation
+% Built on the TIET Capstone Report Format (Dec 2025) template.
+% Needs in the same folder: tiet_logo.png, figures/, chapters/
+% Compile: pdflatex main.tex  (run three times; the table of
+% contents and the lists of figures/tables are generated from
+% the previous run)
+%==============================================================
+\documentclass[12pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.92]{helvet}
+\usepackage[letterpaper,left=95pt,right=67pt,top=72pt,bottom=72pt]{geometry}
+\usepackage{graphicx,xcolor,array,tabularx,multirow,colortbl,tikz,amssymb}
+\usepackage[none]{hyphenat}
+\usepackage{amsmath,amsthm,longtable,algorithm,algpseudocode,pgfgantt,enumitem,needspace,ragged2e}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,calc,backgrounds,automata}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\linespread{1.04}
+\renewcommand{\arraystretch}{1.0}
+\definecolor{red}{RGB}{255,0,0}
+\newcommand{\R}[1]{\textcolor{red}{#1}}
+\newcommand{\B}[1]{\textbf{#1}}
+
+% ---- Right-aligned bold heading + thick black rule (front-matter & chapter pages)
+\newcommand{\pghead}[1]{%
+  \vspace*{0pt}%
+  {\raggedleft\fontsize{16}{18}\selectfont\bfseries #1\par}%
+  \vspace{5pt}\noindent\hspace*{-\ruleoff}\rule{482pt}{3pt}\par\vspace{\aftergap}}
+\newlength{\ruleoff}\setlength{\ruleoff}{8pt}
+\newlength{\aftergap}\setlength{\aftergap}{24pt}
+% ---- Centered bold section heading used on the Introduction page
+\newcommand{\sech}[1]{{\centering\fontsize{14}{16}\selectfont\bfseries #1\par}\vspace{-1pt}}
+
+% ---- TOC line with dot leader
+\newcommand{\tocl}[3]{\noindent\hspace*{\dimexpr#1-6pt}#2\dotfill #3\par}
+\newcommand{\tl}[2]{\noindent\hspace*{\dimexpr#1-6pt}\raggedright #2\par}
+
+\pagestyle{plain}
+
+%==============================================================
+% Report machinery (added): the TOC, list of tables and list of
+% figures are written to auxiliary files with their true page
+% numbers and typeset in the template's own formats.
+%==============================================================
+\makeatletter
+\newcommand{\tocrows}{}\newcommand{\lotrows}{}\newcommand{\lofrows}{}
+\newcommand{\tocentry}[3]{\g@addto@macro\tocrows{\tocl{#1}{#2}{#3}}}
+\newcommand{\lotentry}[3]{\g@addto@macro\lotrows{Table #1 & #2 & #3\\ \hline}}
+\newcommand{\lofentry}[3]{\g@addto@macro\lofrows{Figure #1 & #2 & #3\\ \hline}}
+\InputIfFileExists{\jobname.tcx}{}{}
+\newwrite\tcxfile
+\immediate\openout\tcxfile=\jobname.tcx
+\newcommand{\addtoc}[2]{% indent, text (page taken at shipout)
+  \edef\@tmpa{\noexpand\write\noexpand\tcxfile{\noexpand\noexpand\noexpand\tocentry{#1}{\noexpand\unexpanded{\unexpanded{#2}}}{\noexpand\thepage}}}\@tmpa}
+\newcounter{tabno}\newcounter{figno}
+\newcommand{\tabcap}[2]{% label, caption  (TABLE n: caption, above the table)
+  \par\needspace{7\baselineskip}\refstepcounter{tabno}\label{#1}%
+  \edef\@tmpa{\noexpand\write\noexpand\tcxfile{\noexpand\noexpand\noexpand\lotentry{\thetabno}{\noexpand\unexpanded{\unexpanded{#2}}}{\noexpand\thepage}}}\@tmpa
+  \par\vspace{6pt}{\centering\fontsize{10}{12}\selectfont TABLE \thetabno: #2\par}\vspace{4pt}}
+\newcommand{\figcap}[2]{% label, caption  (FIGURE n: caption, below the figure)
+  \refstepcounter{figno}\label{#1}%
+  \edef\@tmpa{\noexpand\write\noexpand\tcxfile{\noexpand\noexpand\noexpand\lofentry{\thefigno}{\noexpand\unexpanded{\unexpanded{#2}}}{\noexpand\thepage}}}\@tmpa
+  \par\vspace{3pt}{\centering\fontsize{10}{12}\selectfont FIGURE \thefigno: #2\par}}
+\makeatother
+
+% ---- Chapter, section and subsection headings (numbers follow the template's TOC)
+\newcommand{\chapterhead}[2]{% number, title
+  \clearpage\addtoc{4pt}{\B{#1 - #2}}\pghead{#2}\vspace{-14pt}}
+\newcommand{\sect}[1]{\par\needspace{4\baselineskip}\vspace{12pt}\addtoc{18pt}{#1}\sech{#1}\vspace{6pt}}
+\newcommand{\subsect}[1]{\par\needspace{4\baselineskip}\vspace{9pt}\addtoc{32pt}{#1}{\noindent\fontsize{12.5}{15}\selectfont\bfseries #1\par}\vspace{4pt}}
+\newcommand{\subsubsect}[1]{\par\needspace{3\baselineskip}\vspace{7pt}\addtoc{46pt}{#1}{\noindent\bfseries\itshape #1\par}\vspace{3pt}}
+\newcommand{\para}[1]{\textbf{#1}\hspace{0.5em}}
+
+% ---- Body text settings
+\newcommand{\bodytext}{\setlength{\parskip}{7pt}\linespread{1.15}\selectfont\justifying
+  \emergencystretch=3em\tolerance=2000\hbadness=10000}
+\newcommand{\tbl}{\fontsize{10}{11.5}\selectfont}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcommand{\fig}[3]{% file, width, (label,caption) given separately
+  \includegraphics[width=#2]{#1}}
+
+\newcounter{refno}
+\newcommand{\refitem}[1]{\refstepcounter{refno}\label{ref:#1}[\therefno]}
+\newcommand{\rc}[1]{[\ref{ref:#1}]}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\makeatletter
+\renewcommand{\ALG@name}{ALGORITHM}
+\makeatother
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+
+\begin{document}
+\pagenumbering{gobble}
+%================== COVER PAGE (absolute positioning) ==================
+\thispagestyle{empty}
+\newgeometry{letterpaper,margin=1in}
+\begin{tikzpicture}[remember picture,overlay,shift={(current page.north west)}]
+ \def\cx{306pt}
+ \node[font=\bfseries\fontsize{18}{22}\selectfont,align=center] at (\cx,-112pt) {TempoQ: NOISE-ADAPTIVE TEMPORAL VERIFICATION\\OF QUANTUM PROGRAMS ON NISQ HARDWARE};
+ \node[font=\bfseries\fontsize{15}{17}\selectfont] at (\cx,-170pt) {Capstone Project Report};
+ \node[font=\bfseries\fontsize{15}{17}\selectfont] at (\cx,-199pt) {End-Semester Evaluation};
+ \node[font=\bfseries\fontsize{14}{16}\selectfont] at (\cx,-255pt) {Submitted by:};
+ \node[font=\bfseries\fontsize{12}{14}\selectfont] at (\cx,-284pt) {(102303489) YASH AGNIHOTRI};
+ \node[font=\bfseries\fontsize{12}{14}\selectfont] at (\cx,-309pt) {(102303898) CHIRAG BAGGA};
+ \node[font=\bfseries\fontsize{12}{14}\selectfont] at (\cx,-334pt) {(102303488) AKSHAT AGGARWAL};
+ \node[font=\bfseries\fontsize{12}{14}\selectfont] at (\cx,-360pt) {(102303797) GURSIMAR SINGH};
+ \node[font=\bfseries\fontsize{14}{16}\selectfont] at (\cx,-388pt) {BE Third Year - BE CSE};
+ \node[font=\bfseries\fontsize{14}{16}\selectfont] at (\cx,-417pt) {CPG 2026-325};
+ \node[font=\fontsize{14}{16}\selectfont] at (\cx,-444pt) {Under the Mentorship of};
+ \node[font=\fontsize{14}{16}\selectfont] at (\cx,-471pt) {Dr. Ajay Kumar};
+ \node[font=\fontsize{14}{16}\selectfont] at (\cx,-498pt) {Professor};
+ \node at (\cx,-590pt) {\IfFileExists{tiet_logo.png}{\includegraphics[width=135pt,height=65pt]{tiet_logo.png}}{\fbox{\parbox[c][65pt][c]{135pt}{\centering\footnotesize tiet logo}}}};
+ \node[font=\bfseries\fontsize{13}{15}\selectfont,align=center] at (\cx,-670pt)
+   {Computer Science and Engineering Department\\Thapar Institute of Engineering and Technology\\December 2026};
+\end{tikzpicture}
+\restoregeometry
+\clearpage
+
+%================== ABSTRACT (i) ==================
+\pagenumbering{roman}
+\newgeometry{letterpaper,left=72pt,right=72pt,top=60pt,bottom=72pt}
+\pghead{ABSTRACT}
+\input{chapters/abstract}
+\clearpage
+
+%================== DECLARATION (ii) ==================
+\pghead{DECLARATION}
+\noindent We hereby declare that the design principles and working prototype model of the project entitled
+\textit{TempoQ: Noise-Adaptive Temporal Verification of Quantum Programs on NISQ Hardware} is an authentic record of our own work carried out in the Computer Science
+and Engineering Department, TIET, Patiala, under the guidance of Dr. Ajay Kumar during the 5th
+semester (2026).
+
+\vspace{35pt}
+Date:
+
+\vspace{42pt}
+\noindent{\renewcommand{\arraystretch}{1.4}\begin{tabular}{|>{\centering\arraybackslash}p{140pt}|>{\raggedright\arraybackslash}p{150pt}|>{\centering\arraybackslash}p{140pt}|}
+\hline
+\B{Roll No.} & \centering\B{Name} & \B{Signature}\\ \hline
+102303489 & Yash Agnihotri & \\ \hline
+102303898 & Chirag Bagga & \\ \hline
+102303488 & Akshat Aggarwal & \\ \hline
+102303797 & Gursimar Singh & \\ \hline
+\end{tabular}}
+
+\vspace{44pt}
+{\itshape Counter Signed By:}
+
+\vspace{14pt}
+\noindent\begin{tabular}{@{}p{3.1in}l@{}}
+Mentor: & \\[26pt]
+Dr. Ajay Kumar & \\[8pt]
+Designation: Professor & \\
+Computer Science \& Engineering Department & \\
+TIET, Patiala & \\
+\end{tabular}
+\clearpage
+
+%================== ACKNOWLEDGEMENT (iii) ==================
+\pghead{ACKNOWLEDGEMENT}
+\noindent We would like to express our thanks to our mentor Dr. Ajay Kumar. Dr. Kumar has been of great
+help in our venture, and an indispensable resource of technical knowledge. The theory of quantum finite
+automata and temporal logic on which this project stands began with Dr. Kumar's own research, and the
+guidance we received in turning that theory into a working verification system was invaluable. Dr. Kumar is truly an
+amazing mentor to have.
+
+\vspace{10pt}
+\noindent We are also thankful to Dr. Neeraj Kumar, Head, Computer Science and
+Engineering Department, entire faculty and staff of Computer Science and Engineering
+Department, and also our friends who devoted their valuable time and helped us in all possible
+ways towards successful completion of this project. We thank all those who have contributed
+either directly or indirectly towards this project, including the open-source communities behind
+Qiskit, Qiskit Aer, Lark, FastAPI and the scientific Python stack, and IBM Quantum for open access to its processors.
+
+\vspace{10pt}
+\noindent Lastly, we would also like to thank our families for their unyielding love and encouragement.
+They always wanted the best for us and we admire their determination and sacrifice.
+
+\vspace{40pt}
+Date:
+
+\vspace{26pt}
+\noindent{\renewcommand{\arraystretch}{1.4}\begin{tabular}{|>{\centering\arraybackslash}p{140pt}|>{\raggedright\arraybackslash}p{150pt}|>{\centering\arraybackslash}p{140pt}|}
+\hline
+\B{Roll No.} & \centering\B{Name} & \B{Signature}\\ \hline
+102303489 & Yash Agnihotri & \\ \hline
+102303898 & Chirag Bagga & \\ \hline
+102303488 & Akshat Aggarwal & \\ \hline
+102303797 & Gursimar Singh & \\ \hline
+\end{tabular}}
+\clearpage
+
+%================== TABLE OF CONTENTS ==================
+\pghead{TABLE OF CONTENTS}\vspace{-7pt}
+{\fontsize{11}{15}\selectfont
+\B{\tocl{0pt}{ABSTRACT}{i}}
+\B{\tocl{0pt}{DECLARATION}{ii}}
+\B{\tocl{0pt}{ACKNOWLEDGEMENT}{iii}}
+\B{\tocl{0pt}{LIST OF FIGURES}{\pageref{pg:lof}}}
+\B{\tocl{0pt}{LIST OF TABLES}{\pageref{pg:lot}}}
+\B{\tocl{0pt}{LIST OF ABBREVIATIONS}{\pageref{pg:abbr}}}
+\vspace{10pt}
+
+\B{\tocl{0pt}{CHAPTER}{Page No.}}
+\vspace{8pt}
+\tocrows
+
+\vspace{14pt}
+\par\normalsize}
+\clearpage
+
+%================== LIST OF FIGURES ==================
+\pghead{LIST OF FIGURES}\label{pg:lof}\vspace{19pt}{\renewcommand{\arraystretch}{1.5}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.95in}>{\raggedright\arraybackslash}p{3.95in}>{\raggedleft\arraybackslash}p{0.6in}}
+\hline
+\B{Figure No.} & \centering\B{Caption} & \B{Page No.}\\ \hline
+\endhead
+\lofrows
+\end{longtable}}
+\clearpage
+
+%================== LIST OF TABLES ==================
+\pghead{LIST OF TABLES}\label{pg:lot}\vspace{19pt}{\renewcommand{\arraystretch}{1.5}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.95in}>{\raggedright\arraybackslash}p{3.95in}>{\raggedleft\arraybackslash}p{0.6in}}
+\hline
+\B{Table No.} & \centering\B{Caption} & \B{Page No.}\\ \hline
+\endhead
+\lotrows
+\end{longtable}}
+\clearpage
+
+%================== LIST OF ABBREVIATIONS ==================
+\pghead{LIST OF ABBREVIATIONS}\label{pg:abbr}\vspace{19pt}{\renewcommand{\arraystretch}{1.5}
+\begin{longtable}{@{}p{1.0in}p{4.6in}}
+\hline
+\input{chapters/abbreviations}
+\end{longtable}}
+\clearpage
+
+%================== MAIN MATTER ==================
+\newgeometry{letterpaper,left=95pt,right=72pt,top=60pt,bottom=72pt}\setlength{\ruleoff}{31pt}\setlength{\aftergap}{34pt}\renewcommand{\arraystretch}{1.0}\pagenumbering{arabic}
+\bodytext
+\input{chapters/ch1_introduction}
+\input{chapters/ch2_requirements}
+\input{chapters/ch3_methodology}
+\input{chapters/ch4_design}
+\input{chapters/ch5_implementation}
+\input{chapters/ch6_conclusions}
+\input{chapters/ch7_metrics}
+\input{chapters/references}
+
+%================== APPENDIX B ==================
+\clearpage
+\addtoc{4pt}{\B{APPENDIX B: PLAGIARISM REPORT}}
+\pghead{APPENDIX B: PLAGIARISM REPORT}
+\label{pg:plag}
+The institutional plagiarism (similarity) report generated by the department for this document is attached on this page at the time of official submission.
+
+\input{chapters/appendix_c}
+
+\end{document}
