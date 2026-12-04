@@ -6,7 +6,7 @@
 \vspace{-14pt}
 \sect{2.1 Literature Survey}
 
-The survey covers five bodies of work that TempoQ draws on: quantum finite automata and their relation to temporal logic; temporal logic and runtime monitoring; formal verification of quantum programs; testing and debugging of quantum software; and device noise characterisation together with the statistics needed to make decisions under it. Each team member surveyed one or two of these areas; their findings are collected in Table~\ref{tab:litsurvey}.
+The survey covers five bodies of work that TempoQ draws on: quantum finite automata and their relation to temporal logic; temporal logic and runtime monitoring; formal verification of quantum programs; testing and debugging of quantum software; and device noise characterisation together with the statistics needed to make decisions under it. Each team member surveyed one or two of these areas and selected the two papers most central to TempoQ for detailed review; these eight papers are summarised in Table~\ref{tab:litsurvey}, and the wider literature is discussed in Section 2.1.1.
 
 \subsect{2.1.1 Related Work}
 
@@ -30,29 +30,13 @@ The survey covers five bodies of work that TempoQ draws on: quantum finite autom
 \B{S. No.} & \B{Roll Number} & \B{Name} & \B{Paper Title} & \B{Tools/ Technology} & \B{Findings} & \B{Citation}\\ \hline
 \endhead
 1 & 102303489 & Yash Agnihotri & On relation between linear temporal logic and quantum finite automata & MO-1QFA, MM-1QFA, Latvian QFA; star-free languages & LTL-definable = star-free = counter-free; MO-1QFA languages are not LTL-definable in general; Latvian QFA recognises $\mathbf{F}a$ & Bhatia and Kumar \rc{bhatia2020}\\ \hline
-2 & & & Quantum automata and quantum grammars & Measure-once QFA, unitary transition matrices & Defines MO-1QFA; recognised languages have group-like structure & Moore and Crutchfield \rc{moore2000}\\ \hline
-3 & & & On the power of quantum finite state automata & Measure-many QFA & MM-1QFA with bounded error cannot recognise all regular languages & Kondacs and Watrous \rc{kondacs1997}\\ \hline
-4 & & & 1-way quantum finite automata: strengths, weaknesses and generalizations & Probabilistic vs quantum automata, state complexity & QFA can be exponentially smaller than DFA for some languages but weaker for others & Ambainis and Freivalds \rc{ambainis1998}\\ \hline
-5 & & & Characterizations of 1-way quantum finite automata & Syntactic monoids, group languages & Bounded-error MO-1QFA recognise exactly group languages & Brodsky and Pippenger \rc{brodsky2002}\\ \hline
-6 & & & Quantum finite automata: survey, status and research directions & Survey of QFA models & Catalogues QFA variants and names applications in verification as open work & Bhatia and Kumar \rc{bhatia2019survey}\\ \hline
-7 & 102303898 & Chirag Bagga & MorphQ: metamorphic testing of the Qiskit quantum computing platform & Qiskit, metamorphic relations, program generation & Found 13 bugs in Qiskit; oracle problem avoided by relations, not thresholds & Paltenghi and Pradel \rc{paltenghi2023}\\ \hline
-8 & & & Property-based testing of quantum programs in Q\# & Q\#, property-based testing, statistical tests & Properties on measured outputs automate test generation; fixed significance levels & Honarvar \textit{et. al.} \rc{honarvar2020}\\ \hline
-9 & & & QuCheck: a property-based testing framework for quantum programs in Qiskit & Qiskit, repeated shots, mutation analysis & Property-based tests detect most mutants but need many shots; noise not modelled & Pontolillo \textit{et. al.} \rc{pontolillo2025}\\ \hline
-10 & & & Muskit: a mutation analysis tool for quantum software testing & Qiskit, mutation operators & Gate add, delete and replace operators produce realistic faults & Mendiluze \textit{et. al.} \rc{mendiluze2021}\\ \hline
-11 & & & QMutPy: a mutation testing tool for quantum algorithms and applications in Qiskit & Python, Qiskit, mutation testing & Quantum-specific mutation operators; many mutants survive existing test suites & Fortunato \textit{et. al.} \rc{fortunato2022}\\ \hline
-12 & & & Advanced equivalence checking for quantum circuits & Decision diagrams, simulation, ZX-calculus & Exact equivalence of ideal circuits at scale; no notion of noisy run & Burgholzer and Wille \rc{burgholzer2021}\\ \hline
-13 & 102303488 & Akshat Aggarwal & Validating quantum computers using randomized model circuits & Quantum volume, IBM devices & Single-number device capability; varies across devices and time & Cross \textit{et. al.} \rc{cross2019}\\ \hline
-14 & & & Noise-adaptive compiler mappings for NISQ computers & Calibration data, SMT-based mapping & Error rates vary by qubit and day; using daily calibration improves success & Murali \textit{et. al.} \rc{murali2019}\\ \hline
-15 & & & Mitigating measurement errors in quantum computers by exploiting state-dependent bias & Readout characterisation, IBM devices & Readout error depends on the measured state; biases toward 0 & Tannu and Qureshi \rc{tannu2019}\\ \hline
-16 & & & Measuring the capabilities of quantum computers & Mirror circuits, volumetric benchmarks & Structured-program success differs from random-circuit metrics & Proctor \textit{et. al.} \rc{proctor2022}\\ \hline
-17 & & & Statistical assertions for validating patterns and finding bugs in quantum programs & Chi-square tests, Scaffold, breakpoints & Statistical assertions catch real bugs; fixed significance, noise-free setting & Huang and Martonosi \rc{huang2019}\\ \hline
-18 & & & Projection-based runtime assertions for testing and debugging quantum programs & Projective measurement, Qiskit & Assertions as projections check predicates with little disturbance; needs extra circuitry & Li \textit{et. al.} \rc{li2020proq}\\ \hline
-19 & 102303797 & Gursimar Singh & Model Checking Quantum Systems: Principles and Algorithms & Quantum Markov chains, temporal logic & Rigorous model checking of ideal quantum systems; exponential state space & Ying and Feng \rc{ying2021}\\ \hline
-20 & & & Formal verification of quantum algorithms using quantum Hoare logic & Isabelle/HOL, quantum Hoare logic & Machine-checked proofs of Grover and QPE; proofs, not runs & Liu \textit{et. al.} \rc{liu2019}\\ \hline
-21 & & & QMC: a model checker for quantum systems & Stabiliser formalism, model checking & Checks quantum protocols in the stabiliser fragment & Gay \textit{et. al.} \rc{gay2008}\\ \hline
-22 & & & The temporal logic of programs & Linear temporal logic & Foundations of $\mathbf{F}$ and $\mathbf{G}$ for program properties & Pnueli \rc{pnueli1977}\\ \hline
-23 & & & Runtime verification for LTL and TLTL & Monitor synthesis, three-valued semantics & Monitors for finite prefixes of infinite traces & Bauer \textit{et. al.} \rc{bauer2011}\\ \hline
-24 & & & Testing and debugging quantum programs: the road to 2030 & Systematic roadmap & Oracle problem and flaky statistical tests remain open & Ramalho \textit{et. al.} \rc{ramalho2025}\\ \hline
+2 &  &  & Characterizations of 1-way quantum finite automata & Syntactic monoids, group languages & Bounded-error MO-1QFA recognise exactly group languages & Brodsky and Pippenger \rc{brodsky2002}\\ \hline
+3 & 102303898 & Chirag Bagga & Property-based testing of quantum programs in Q\# & Q\#, property-based testing, statistical tests & Properties on measured outputs automate test generation; fixed significance levels & Honarvar \textit{et. al.} \rc{honarvar2020}\\ \hline
+4 &  &  & Muskit: a mutation analysis tool for quantum software testing & Qiskit, mutation operators & Gate add, delete and replace operators produce realistic faults & Mendiluze \textit{et. al.} \rc{mendiluze2021}\\ \hline
+5 & 102303488 & Akshat Aggarwal & Noise-adaptive compiler mappings for NISQ computers & Calibration data, SMT-based mapping & Error rates vary by qubit and day; using daily calibration improves success & Murali \textit{et. al.} \rc{murali2019}\\ \hline
+6 &  &  & Statistical assertions for validating patterns and finding bugs in quantum programs & Chi-square tests, Scaffold, breakpoints & Statistical assertions catch real bugs; fixed significance, noise-free setting & Huang and Martonosi \rc{huang2019}\\ \hline
+7 & 102303797 & Gursimar Singh & Model Checking Quantum Systems: Principles and Algorithms & Quantum Markov chains, temporal logic & Rigorous model checking of ideal quantum systems; exponential state space & Ying and Feng \rc{ying2021}\\ \hline
+8 &  &  & Runtime verification for LTL and TLTL & Monitor synthesis, three-valued semantics & Monitors for finite prefixes of infinite traces & Bauer \textit{et. al.} \rc{bauer2011}\\ \hline
 \end{longtable}}
 
 \subsect{2.1.2 Research Gaps of Existing Literature}
