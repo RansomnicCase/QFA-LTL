@@ -205,9 +205,9 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 
   const cursor = el('line', { class: 'cursor', y1: Y1, y2: Y0 });
   const dots = {
-    correct: el('circle', { class: 'dot', r: 5.5, fill: '#1d1630' }),
-    anchor: el('circle', { class: 'dot', r: 6, fill: '#e2541c' }),
-    buggy: el('circle', { class: 'dot', r: 5, fill: '#b0246b' }),
+    correct: el('circle', { class: 'dot', r: 5.5, fill: '#fff3dc' }),
+    anchor: el('circle', { class: 'dot', r: 6, fill: '#ff7a1a' }),
+    buggy: el('circle', { class: 'dot', r: 5, fill: '#ff3d9a' }),
   };
 
   const cell = (id, passes, shouldPass) => {

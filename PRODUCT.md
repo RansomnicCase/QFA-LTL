@@ -36,8 +36,8 @@ Use the TempoQ name. Preserve the research framing and use the supplied websites
 ## Evidence on Hand
 
 - `README.md` describes the method, project structure, experiments, and known limitations.
-- `README_WEB.md` documents the web entry point. `webapp/app.py` and `webapp/static/` define the current browser workflow.
-- `examples/` contains the source circuits. `verify.py`, the benchmark scripts, and `results.csv` provide research and CLI context.
+- `docs/archive/README_WEB.md` documents the web entry point. `webapp/app.py` and `webapp/static/` define the current browser workflow.
+- `examples/` contains the source circuits. `verify.py`, the benchmark scripts provide research and CLI context.
 
 ## Product Principles
 

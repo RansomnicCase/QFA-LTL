@@ -1,268 +1,229 @@
-# TempoQ: Noise-Adaptive Statistical Verification for NISQ Executions
+<div align="center">
 
-TempoQ (built on the QFA-LTL method: quantum finite automata + linear temporal logic) is a research framework for **testing noisy quantum circuit executions against temporal statistical specifications**. It synthesizes adaptive pass/fail oracles from a calibration probe (ZKC), a volume-based noise anchor, and Linear Temporal Logic (LTL) properties evaluated over measurement windows — then characterizes which circuit faults are detectable from measurement statistics alone.
+# TempoQ
 
-**Positioning note.** This is *not* on-chip verification (no ancilla automata, no mid-circuit measurement). All verification machinery runs classically: the automaton compiler is exact statevector tracking, and the LTL monitor consumes measurement histograms. The research contribution is the *noise-adaptive statistical oracle*: deciding whether a circuit's **measured behavior** satisfies a temporal specification under real device noise — the question classical equivalence checking (ideal unitary correctness) does not answer.
+**Noise-adaptive pass/fail verification of quantum circuits against temporal specifications**
 
----
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![Qiskit 1.x](https://img.shields.io/badge/qiskit-1.x-6929C4?logo=qiskit&logoColor=white)](https://www.ibm.com/quantum/qiskit)
+[![FastAPI](https://img.shields.io/badge/web%20console-FastAPI-009688?logo=fastapi&logoColor=white)](webapp/)
+[![Tests: 207 passing](https://img.shields.io/badge/tests-207%20passing-2ea44f)](tests/)
+[![IBM hardware](https://img.shields.io/badge/validated%20on-ibm__fez%20%C2%B7%20ibm__marrakesh-052FAD?logo=ibm&logoColor=white)](#results)
+[![Capstone CPG 2026-325](https://img.shields.io/badge/BE%20capstone-CPG%202026--325-f2b33d)](final%20material/)
+[![Live demo](https://img.shields.io/badge/live%20demo-tempoq.onrender.com-46E3B7?logo=render&logoColor=white)](https://tempoq.onrender.com/)
 
-## Table of Contents
+<img src="docs/images/tempoq-landing.jpg" alt="TempoQ landing page: Quantum tests that know how noisy the chip is today" width="100%">
 
-* [Key Innovations](#key-innovations)
-* [System Architecture](#system-architecture)
-* [Project Structure](#project-structure)
-* [Web App Demo](#web-app-demo)
-* [Installation and Setup](#installation-and-setup)
-* [Usage](#usage)
+</div>
 
-  * [Basic Verification](#1-basic-verification)
-  * [Adversarial Stress Testing](#2-adversarial-stress-testing)
-  * [Batch Benchmarking](#3-batch-benchmarking)
-* [Experimental Validation](#experimental-validation)
-* [Known Limitations](#known-limitations)
-* [Research Status](#research-status)
-* [Dependencies](#dependencies)
-* [Citation](#citation)
+A quantum circuit is run thousands of times, and its output is a probability distribution that shifts with the hardware's noise from one day to the next. A fixed pass mark therefore fails correct programs on a noisy day and lets real bugs through on a quiet one. **TempoQ measures the device first, then sets the pass mark for this run.** It checks a circuit's measured behaviour against a Linear Temporal Logic (LTL) property and returns a verdict with a plain-language explanation.
 
----
+TempoQ is built on **QFA-LTL**, our method that extends the relation between LTL and quantum finite automata established by Bhatia & Kumar (*Journal of Logic, Language and Information* 29(2), 2020) to noisy executions.
 
-## Key Innovations
-
-* **Zero-Knowledge Calibration (ZKC)**
-  A pre-execution Bell-state probe on the *physical qubits* the circuit maps to. Measures actual device fidelity on the target layout before the circuit runs, and produces a per-run noise estimate ε.
-
-* **Derived Adaptive Anchor**
-  A circuit-specific threshold derived from the probe, a per-gate depolarizing model and the shot budget. `verify.py` and the Phase-1 experiments use the same formula:
-  ```
-  f      = (1 - ε)^V,             V = (#2q gates in the transpiled circuit) + 0.1 × width
-  '>' :  Anchor = p_ideal · f − Wilson95(p_ideal · f, shots)
-  '<' :  Anchor = p_ideal · f + p_unif · (1 − f) + Wilson95(·, shots)
-  ```
-  `p_ideal` is what a *correct* circuit achieves: by default the spec's own threshold `t`, or the exact noiseless value of a known-correct circuit passed with `--reference`. It is never taken from the circuit under test, so the anchor cannot adapt to a bug. `p_unif` is the metric on the fully depolarized output. The CLI also reports a static check (the noiseless value of the circuit under test against the spec). The old heuristic `max(0.10, (1 − ε)^V × 0.98)` is still available with `--anchor legacy`.
-
-* **LTL as the Source of Truth**
-  The spec is parsed and enforced: `F(prob(|b1> + |b2>) > t)`, `G(prob(|00>) < t)`, and bounded variants. The predicate supplies the target basis states, the comparison direction, and the semantic threshold. Multi-basis (parity-style) predicates are supported.
-
-* **Windowed Temporal Monitoring**
-  LTL properties are evaluated over measurement traces as *windowed Bernoulli estimates*: each time step is a window of shots, and the predicate is the empirical fraction of shots in the target bases compared per the spec operator. This gives `F`, `G`, `F<=k`, `G<=k` well-defined semantics on real histograms.
-
-* **Exact Circuit→Automaton Compiler with Truncation Bound**
-  The `CircuitQFA` compiler performs exact statevector tracking with per-gate amplitude transitions, validated against Qiskit's statevector simulator (max |Δp| ≈ 9e-16 over randomized circuits). State truncation is bounded and tracked (`truncation_error`), giving a provable handle on the approximation.
-
-* **Adversarial Noise Injection**
-  Controlled stochastic Pauli (X/Y/Z) error injection for robustness boundary analysis.
-
-* **Fault Detectability Characterization**
-  The benchmark suite is a taxonomy: for each algorithm class, we characterize which injected faults are detectable from measurement statistics and which are *measurement-invisible* (e.g., phase errors in QFT, distribution-preserving GHZ mutations). See [Known Limitations](#known-limitations).
+> **BE Capstone, CPG 2026-325.** Department of Computer Science and Engineering, Thapar Institute of Engineering and Technology, Patiala.
+> **Mentor:** Dr. Ajay Kumar. **Team:** Yash Agnihotri, Chirag Bagga, Akshat Aggarwal, Gursimar Singh.
+> **Submission material** (report, presentation, poster, video): [`final material/`](final%20material/)
 
 ---
 
-## System Architecture
+## Contents
 
-1. **Specification** — LTL properties define what "acceptable measured behavior" means.
-2. **Calibration** — ZKC probe runs on the mapped physical qubits; estimates noise ε.
-3. **Thresholding** — the derived anchor is computed from ε, circuit volume, p_ideal and the shot budget.
-4. **Execution** — Aer simulator with fake-backend noise models (IBM Runtime path in progress).
-5. **Verdict** — metric (probability / parity / expectation) vs anchor, direction from the spec; structured JSON report.
-
-```
-verify.py
-├── UniversalVerifier (engine.py)
-│   ├── ZKC probe (calibration)
-│   ├── Adaptive anchor (volume scaling)
-│   ├── Adversarial noise injection (optional)
-│   └── LTL spec parsing (parser.py) → target/direction
-├── SimulatorRunner (ibm/runner.py) — Aer + FakeBrisbane/FakeSherbrooke noise models
-├── SafetyOrchestrator (experiments/orchestrator.py) — 24-circuit suite, thresholds, report
-├── BenchmarkSuite (experiments/benchmarks.py) — 6 algorithms × (correct + 3 faults)
-├── LTL machinery — parser → spec automaton → temporal monitor / product construction
-└── analysis/ — visualizer (confusion matrix, pass rates), sensitivity (ROC-style), Streamlit dashboard
-```
+- [At a glance](#at-a-glance)
+- [How it works](#how-it-works)
+- [Quick start](#quick-start)
+- [Web console](#web-console)
+- [Command-line usage](#command-line-usage)
+- [Results](#results)
+- [Repository layout](#repository-layout)
+- [Known limitations](#known-limitations)
+- [Citation](#citation)
 
 ---
 
-## Project Structure
+## At a glance
 
-```
-QFA-LTL/
-├── verify.py                 # CLI entry point (spec-driven verification)
-├── run_benchmarks.py         # 24-circuit benchmark suite runner (seeded)
-├── run_comparison_study.py   # Adaptive-vs-fixed threshold study
-├── stress_test.sh            # Noise boundary sweep (seeded)
-├── src/qfa_verify/
-│   ├── engine.py             # UniversalVerifier: ZKC, anchor, verdict
-│   ├── ltl/parser.py         # LTL grammar (Lark) incl. multi-basis predicates
-│   ├── qfa/
-│   │   ├── circuit_compiler.py    # Exact statevector-tracking automaton
-│   │   ├── spec_automaton.py      # F/G/F<=k/G<=k automata + violating states
-│   │   └── product_construction.py# Circuit × Spec product, reachability
-│   ├── monitoring/temporal_monitor.py  # Windowed Bernoulli LTL monitoring
-│   ├── oracle/generator.py   # Auto-generated deployable test oracles
-│   ├── noise/ibm_backend.py  # Noise profiles + Wilson-score threshold calc
-│   ├── ibm/runner.py         # Aer (fake backend) execution; IBM stub
-│   └── experiments/          # BenchmarkSuite + SafetyOrchestrator
-├── analysis/                 # visualizer.py, sensitivity.py, app.py (Streamlit)
-├── tests/                    # test_week1/2/3.py (all green)
-├── examples/                 # GHZ, BV-10, QPE, Ising, 7q variational, Grover oracle
-└── paper/                    # Submission drafts (abstract, contributions, outline)
-```
+| | |
+|---|---|
+| **Correct programs failed** (210-circuit benchmark, calibrated anchor) | **0 of 37** |
+| **Bug-detection recall** (all 163 faults / 133 detectable faults) | **0.781** / **0.949** |
+| **Real IBM hardware** (ibm_fez + ibm_marrakesh, 120 verdicts each) | **77.8%** recall, **93–100%** alarm precision |
+| **Compiler accuracy** vs Qiskit statevector | max error **8.9 × 10⁻¹⁶** |
+| **Automated tests** | **207**, all passing |
+
+The calibrated anchor is significantly better than held-out Wilson and Hoeffding thresholds (exact McNemar, Holm-corrected p = 0.047 and 0.027) and statistically ties a golden-reference oracle, without needing to run a known-correct circuit on the device. Full results are in the [final report](final%20material/report/TempoQ_Capstone_Final_Report.pdf).
 
 ---
 
-## Web App — Verification Console
+## How it works
 
-A FastAPI-powered **Verification Console** ships in `webapp/`. One HTML shell (`webapp/static/index.html`) plus vanilla JS/CSS — no build step — talks to the real backend at `POST /api/verify` (same `UniversalVerifier` engine as `verify.py`).
-
-**Quick start (macOS/Linux):**
-
-```bash
-python3 -m uvicorn webapp.app:app --host 127.0.0.1 --port 8001
+```
+  LTL spec ──► parse ──► target states, direction, threshold
+                                │
+  Bell-state probe ──► device loss ε ──► adaptive anchor ◄── exact ideal probability
+  (on the device, before the run)          │                (circuit → automaton compiler)
+                                           ▼
+  Circuit runs ──► shots grouped into windows ──► counter-free monitor ──► PASS / FAIL + explanation
 ```
 
-Open **http://127.0.0.1:8001/** for the TempoQ landing page (problem, method, hardware results, links into each guided demo). The console itself lives at **http://127.0.0.1:8001/app**: pick a preset circuit (GHZ, BV-10, QPE, 7-qubit stress), then click **Run verification**. `/app?demo=<scenario id>` runs a guided demo on load, and older console links such as `/?api=...` redirect to `/app`.
+1. **Specification.** Properties are written in a restricted LTL fragment over measured probabilities: `F`, `G`, `F<=k` and `G<=k`, for example `F(prob(|11>) > 0.85)` or `G(prob(|00>) < 0.1)`. The fragment is proved star-free, so a counter-free automaton monitors it exactly.
+2. **Calibration (ZKC).** A 4096-shot Bell-state probe estimates the device's loss ε for this run.
+3. **Adaptive anchor.** The pass mark combines ε, the circuit's two-qubit volume, the exact ideal probability and a Wilson sampling margin. The ideal value comes from the spec or a known-correct reference, never from the circuit under test, so the anchor cannot adapt to a bug.
 
-What the console does:
-- **Real example circuits** from `examples/` — GHZ, Bernstein–Vazirani, phase estimation, adversarial ansatz.
-- **Full verifier pipeline** — Zero-Knowledge Calibration probe, adaptive safety anchor, circuit execution, verdict.
-- **LTL spec editor** with metric/backend/noise controls; the parsed spec is authoritative for target basis and threshold direction.
-- **Measurement histogram** with target-state highlighting.
+   ```
+   f      = (1 − ε)^V,      V = (#2q gates in the transpiled circuit) + 0.1 × width
+   '>' :  anchor = p_ideal · f − Wilson95(p_ideal · f, shots)
+   '<' :  anchor = p_ideal · f + p_unif · (1 − f) + Wilson95(·, shots)
+   ```
 
-The older standalone HTML exports (`QFA-LTL Verifier*.html`) and the simple `/api/run` toy demo have been removed — use the webapp server above.
+   The **calibrated survival anchor** refines this by fitting per-gate and per-bit loss on unrelated programs.
+4. **Temporal monitoring.** Shots are grouped into windows; each window emits a satisfaction letter and the monitor automaton reads the resulting word.
+5. **Verdict.** PASS or FAIL, how far from the anchor (in standard errors), what would flip it, and which caveats apply.
 
-**One-command setup with Docker:**
-
-```bash
-docker compose up        # then open http://localhost:8001
-```
-
-**Product API (`/api/v1`)** — see [`docs/API_V1.md`](docs/API_V1.md):
-- **Verdict explanations**: every run says in plain language why it passed or failed, how close it was (in standard errors), what would flip it, and which caveats apply (e.g. a spec that even a noiseless run cannot meet).
-- **Run history and export**: runs are saved with an ID; list, reopen, delete, and download them as Markdown, JSON or CSV.
-- **Demo scenarios**: five seeded one-click stories (clean pass, injected errors caught, real bug caught, impossible spec flagged, upper-bound property).
-- **Bring your own circuit**: paste OpenQASM 2.0 (up to 12 qubits) and preview its ideal output before running.
-- Drop-in for the current console: open `http://127.0.0.1:8001/app?api=/api/v1/runs` to save every console run to history.
+All verification runs classically on measurement data: TempoQ is not on-chip verification and not equivalence checking. It answers a different question: *is the noisy measured behaviour of this circuit acceptable?*
 
 ---
 
-## Installation and Setup
-
-### Requirements
-
-* Python ≥ 3.10
-* Qiskit ≥ 1.0, Qiskit Aer, Qiskit IBM Runtime
-* lark, graphviz, matplotlib, seaborn, pandas
-
-### Clone and Configure
+## Quick start
 
 ```bash
 git clone https://github.com/RansomnicCase/QFA-LTL.git
 cd QFA-LTL
+pip install -e .                      # Python ≥ 3.10
 
-# Recommended: editable install (makes `qfa_verify` importable everywhere)
-pip install -e .
-
-# Alternative: manual PYTHONPATH (project root for src.* imports,
-# plus src/ for top-level qfa_verify imports)
-export PYTHONPATH=$PYTHONPATH:$(pwd):$(pwd)/src
-mkdir -p outputs
+python3 -m uvicorn webapp.app:app --port 8001
+# open http://127.0.0.1:8001
 ```
 
-> Note: if your shell exports a global PYTHONPATH (e.g. from another tool's venv),
-> unset it before running: `env -u PYTHONPATH .venv/bin/python ...`
+Or with Docker:
+
+```bash
+docker compose up                     # then open http://localhost:8001
+```
+
+> If your shell exports a global `PYTHONPATH` from another environment, unset it first: `env -u PYTHONPATH python3 ...`
 
 ---
 
-## Usage
+## Web console
 
-### 1. Basic Verification
+**Live demo: [tempoq.onrender.com](https://tempoq.onrender.com/)** (simulator only, free hosting). The first visit after a quiet spell takes about a minute to wake up, and each check takes about a minute on the free tier. Run it locally for instant results.
 
-The LTL spec is authoritative: it supplies the target basis state(s) and the comparison direction.
+<img src="docs/images/tempoq-console.jpg" alt="TempoQ console catching a GHZ circuit with a missing CNOT" width="100%">
+
+- **`/`** is the landing page: the problem, the method, hardware results and links into each guided demo.
+- **`/app`** is the verification console: pick a preset circuit (GHZ, Bernstein–Vazirani, phase estimation, 7-qubit stress) or paste your own OpenQASM 2.0 (up to 12 qubits), write an LTL spec and run.
+- **Guided demos:** `/app?demo=<id>` runs one of five seeded stories (clean pass, injected errors caught, real bug caught, impossible spec flagged, upper-bound property).
+- **Explanations, history and export:** every run says why it passed or failed, is saved with an ID, and can be downloaded as Markdown, JSON or CSV. See [`docs/API_V1.md`](docs/API_V1.md) for the `/api/v1` REST API.
+
+The console calls the same `UniversalVerifier` engine as the CLI.
+
+---
+
+## Command-line usage
+
+**Verify a circuit against a spec.** The spec supplies the target basis states and the comparison direction.
 
 ```bash
 python3 verify.py \
     --circuit examples/ghz.qasm \
     --spec "F(prob(|000>) + prob(|111>) > 0.5)" \
-    --metric parity \
-    --target "000, 111"
+    --metric parity
 ```
 
-(`--target` is optional — without it, basis states come from the spec predicate.)
-
-### 2. Adversarial Stress Testing
+**Inject noise** (stochastic Pauli errors) to stress the verdict:
 
 ```bash
-python3 verify.py \
-    --circuit examples/ghz.qasm \
-    --spec "F(prob(|000>) + prob(|111>) > 0.5)" \
-    --metric parity \
-    --target "000, 111" \
-    --noise 0.1 \
-    --seed 42
+python3 verify.py --circuit examples/ghz.qasm \
+    --spec "F(prob(|000>) + prob(|111>) > 0.5)" --metric parity --noise 0.1 --seed 42
 ```
 
-### 3. Batch Benchmarking
-
-The full 24-circuit suite (6 algorithms × correct + 3 injected faults), seeded and reproducible:
+**Reproduce the benchmarks:**
 
 ```bash
-python3 run_benchmarks.py --seed 42 --shots 1024 --reps 5
+python3 run_benchmarks.py --seed 42 --shots 1024 --reps 5     # original 24-circuit suite
+python3 run_rigorous_benchmark.py --suite expanded             # 210-circuit suite with statistics
+python3 run_ibm_hardware.py --dry-run                          # hardware path, no IBM account needed
 ```
 
-Generates `outputs/experiments/*.json` plus a per-algorithm confusion report.
+**Run the tests:**
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
 
 ---
 
-## Experimental Validation
+## Results
 
-Current honest baseline (seed 42, 24-circuit suite, 5 reps, fake_brisbane noise model, 120 tests):
+**Simulation, 210 circuits** (8 algorithm families: 37 correct programs, 163 faulty variants, 10 equivalent mutants; FakeBrisbane noise model, 4096 shots):
 
-| Metric | Value |
-|---|---|
-| False-failure rate (correct circuits failed) | **0.0%** (30/30 pass) |
-| Bug-detection recall | 77.8% (70/90) |
-| Alarm precision (FAIL ⇒ truly buggy) | **100.0%** |
-| Compiler agreement vs Qiskit statevector | max \|Δp\| = 8.9e-16 (896 states) |
-| Temporal monitor semantics | windowed Bernoulli, operator-aware |
+| Oracle | Recall (all faults) | Recall (detectable) | Correct programs failed |
+|---|---|---|---|
+| **Calibrated survival anchor (ours)** | **0.781** [0.71, 0.84] | **0.949** | **0 / 37** |
 
-The 20 missed faults are *measurement-invisible by construction* (see below) — the framework detects exactly the class that measurement statistics can detect, with zero false alarms.
+**Real IBM hardware** (24 circuits × 5 reps × 1024 shots per device, derived anchor, 3 December 2026):
 
----
+| | ibm_marrakesh | ibm_fez |
+|---|---|---|
+| Bell-probe loss ε | 0.032 | 0.053 |
+| Correct runs failed | 5 / 30 (all 6-qubit GHZ) | **0 / 30** |
+| Recall (all faulty runs) | 77.8% | 77.8% |
+| Recall (count-observable faults) | 92.9% | 92.9% |
+| Alarm precision | 93.3% | 100% |
 
-## Known Limitations
-
-1. **Measurement-invisible faults.** Faults that preserve the target-basis probability distribution cannot be detected from measurement statistics alone. Demonstrated classes: QFT phase errors and missing SWAPs (uniform magnitude spectrum preserved), GHZ entanglement-structure mutations (parity distribution preserved). Detection of these requires phase-sensitive probes (rotated bases, entanglement witnesses) — an open research direction.
-2. **Simulator-validated, hardware pending.** All results use Aer with fake-backend calibration noise models. The IBM Runtime runner is a stub; real-device validation (esp. the ZKC drift study) is the next milestone.
-3. **Threshold learning is in-sample.** `SafetyOrchestrator` currently derives thresholds from the correct circuits of the same run. A hold-out calibration protocol (thresholds from a separate calibration set) is required before publication.
-4. **Single-shot statistics.** Runs are deterministic given a seed but reported without confidence intervals. Publication runs require ≥30 seeds with means ± CI (Wilson/Chernoff) and baselines (fixed, Hoeffding, Wilson-only, no-ZKC).
-5. **No formal theory yet.** The automaton semantics, truncation bound, and anchor soundness need formal statements (paper Phase 2).
+Bernstein–Vazirani, Deutsch–Jozsa and Grover were perfect on both devices. Write-ups: [`paper/expanded_benchmark_results.md`](paper/expanded_benchmark_results.md), [`paper/statistics_results.md`](paper/statistics_results.md) and the final report.
 
 ---
 
-## Research Status
+## Repository layout
 
-This is an active research project being prepared for submission (IEEE QCE 2026). The proposed contribution, stated honestly:
-
-> **A noise-adaptive statistical test-oracle synthesis framework for NISQ executions** — ZKC calibration probes → volume-based anchors → LTL temporal monitoring over measurement windows — with a characterized fault-detectability frontier.
-
-Not claimed: on-chip quantum automata verification, post-classical-scale verification, or equivalence checking. The framework targets the complementary question: *is the noisy measured behavior of this circuit acceptable?*
+```
+QFA-LTL/
+├── final material/          Submitted report, presentation, poster, video
+├── src/qfa_verify/          The library
+│   ├── engine.py              UniversalVerifier: calibration probe, anchor, verdict
+│   ├── thresholds.py          Derived, cut-point and calibrated anchors
+│   ├── ltl/                   LTL grammar and parser
+│   ├── qfa/                   Circuit → automaton compiler, spec automata, product construction
+│   ├── monitoring/            Windowed temporal monitor
+│   ├── ibm/                   Aer (fake backends) and IBM Runtime execution
+│   ├── experiments/           Benchmark suites, statistics, orchestration
+│   └── explain.py, run_store.py, report_export.py   Product features
+├── webapp/                  FastAPI landing page, console and /api/v1
+├── tests/                   pytest suite (207 tests)
+├── examples/                Example circuits (GHZ, BV-10, QPE, Ising, 7-qubit stress)
+├── analysis/                Plots, sensitivity analysis, Streamlit dashboard
+├── outputs/                 Recorded benchmark and hardware results
+├── paper/                   Research-paper draft and benchmark write-ups
+├── report/                  LaTeX source of the capstone report
+├── docs/                    API reference, images, archived docs
+├── verify.py                CLI entry point
+└── run_*.py                 Experiment runners (benchmarks, hardware, studies)
+```
 
 ---
 
-## Dependencies
+## Known limitations
 
-* Python ≥ 3.10
-* Qiskit ≥ 1.0, Qiskit Aer, Qiskit IBM Runtime
-* lark, graphviz, matplotlib, seaborn, pandas
-* (analysis dashboard) streamlit, plotly
+1. **Some faults are invisible to measurement.** 30 of the 163 faults (18%) preserve the measured distribution, such as QFT phase errors and GHZ entanglement-structure mutations. No computational-basis oracle can catch them; phase-sensitive probes are future work.
+2. **Hardware validation is small-scale.** The 24-circuit suite ran on two IBM devices; the 210-circuit suite and the calibrated anchor are validated in simulation only.
+3. **One weak family.** Under the calibrated anchor, QAOA still false-fails 38% of its runs because its RZZ interactions compile differently from CNOT circuits; a per-gate-type noise model is the next step.
+4. **A negative result.** A layout-aware probe that measures the circuit's own qubits *lowered* hardware recall by about ten points, so the device-wide probe stays the default.
+5. **Theory is partial.** The LTL fragment is proved star-free and the false-failure probability of the cut-point is bounded; a full soundness theorem for the calibrated anchor is open.
 
 ---
 
 ## Citation
 
-If you utilize this framework in your research, please cite:
+```bibtex
+@misc{tempoq2026,
+  title  = {TempoQ: Noise-Adaptive Temporal Verification of Quantum Circuits (QFA-LTL)},
+  author = {Agnihotri, Yash and Bagga, Chirag and Aggarwal, Akshat and Singh, Gursimar},
+  year   = {2026},
+  note   = {BE Capstone Project CPG 2026-325, Thapar Institute of Engineering and Technology, Patiala. Mentor: Dr. Ajay Kumar},
+  url    = {https://github.com/RansomnicCase/QFA-LTL}
+}
+```
 
-> Agnihotri, Y. (2026). *TempoQ (QFA-LTL): Hardware-Aware Temporal Verification for NISQ Systems.*
-
----
-
-**Note:** This project is part of an ongoing research submission for IEEE QCE 2026.
+Built on: A. S. Bhatia and A. Kumar, *On relation between linear temporal logic and quantum finite automata*, Journal of Logic, Language and Information 29(2), pp. 109–120, 2020.
