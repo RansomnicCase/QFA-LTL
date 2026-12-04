@@ -1,0 +1,16 @@
+# Render Blueprint: public TempoQ console on Render's free web service.
+# Simulator only (Aer + IBM fake-backend noise); no IBM credentials.
+# Deploy: https://render.com/deploy?repo=https://github.com/RansomnicCase/QFA-LTL
+services:
+  - type: web
+    name: tempoq
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8001"
+      - key: QFA_DATA_DIR
+        value: /data
