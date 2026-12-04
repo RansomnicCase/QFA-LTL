@@ -3,11 +3,9 @@ name: Deploy to Hugging Face Space
 # Pushes the TempoQ console (simulator only) to a Hugging Face Docker Space.
 # Needs a repository secret HF_TOKEN (a Hugging Face token with write access).
 # Optional repository variable HF_SPACE (default: tempoq).
+# Manual only: Hugging Face now requires a PRO plan for Docker Spaces,
+# so the public demo runs on Render (render.yaml) instead.
 on:
-  push:
-    branches: [main]
-    paths: [Dockerfile, requirements-dev.txt, pyproject.toml, verify.py,
-            "src/**", "webapp/**", "examples/**", "deploy/hf-space/**"]
   workflow_dispatch:
 
 concurrency:
