@@ -2,6 +2,10 @@
 
 TempoQ (built on the QFA-LTL method: quantum finite automata + linear temporal logic) is a research framework for **testing noisy quantum circuit executions against temporal statistical specifications**. It synthesizes adaptive pass/fail oracles from a calibration probe (ZKC), a volume-based noise anchor, and Linear Temporal Logic (LTL) properties evaluated over measurement windows — then characterizes which circuit faults are detectable from measurement statistics alone.
 
+> **BE Capstone, CPG 2026-325**: Department of Computer Science and Engineering, Thapar Institute of Engineering and Technology, Patiala. Mentor: Dr. Ajay Kumar. Team: Yash Agnihotri, Chirag Bagga, Akshat Aggarwal, Gursimar Singh.
+> Built on Bhatia & Kumar, *On relation between linear temporal logic and quantum finite automata*, Journal of Logic, Language and Information 29(2), 2020.
+> **Submission material** (report, presentation, poster, video): [`final material/`](final%20material/).
+
 **Positioning note.** This is *not* on-chip verification (no ancilla automata, no mid-circuit measurement). All verification machinery runs classically: the automaton compiler is exact statevector tracking, and the LTL monitor consumes measurement histograms. The research contribution is the *noise-adaptive statistical oracle*: deciding whether a circuit's **measured behavior** satisfies a temporal specification under real device noise — the question classical equivalence checking (ideal unitary correctness) does not answer.
 
 ---
@@ -62,7 +66,7 @@ TempoQ (built on the QFA-LTL method: quantum finite automata + linear temporal l
 1. **Specification** — LTL properties define what "acceptable measured behavior" means.
 2. **Calibration** — ZKC probe runs on the mapped physical qubits; estimates noise ε.
 3. **Thresholding** — the derived anchor is computed from ε, circuit volume, p_ideal and the shot budget.
-4. **Execution** — Aer simulator with fake-backend noise models (IBM Runtime path in progress).
+4. **Execution** — Aer simulator with fake-backend noise models, or real IBM Quantum hardware through IBM Runtime (`run_ibm_hardware.py`).
 5. **Verdict** — metric (probability / parity / expectation) vs anchor, direction from the spec; structured JSON report.
 
 ```
@@ -72,7 +76,7 @@ verify.py
 │   ├── Adaptive anchor (volume scaling)
 │   ├── Adversarial noise injection (optional)
 │   └── LTL spec parsing (parser.py) → target/direction
-├── SimulatorRunner (ibm/runner.py) — Aer + FakeBrisbane/FakeSherbrooke noise models
+├── SimulatorRunner / IBMRunner (ibm/runner.py) — Aer + FakeBrisbane/FakeSherbrooke noise models, or real IBM devices
 ├── SafetyOrchestrator (experiments/orchestrator.py) — 24-circuit suite, thresholds, report
 ├── BenchmarkSuite (experiments/benchmarks.py) — 6 algorithms × (correct + 3 faults)
 ├── LTL machinery — parser → spec automaton → temporal monitor / product construction
@@ -99,12 +103,15 @@ QFA-LTL/
 │   ├── monitoring/temporal_monitor.py  # Windowed Bernoulli LTL monitoring
 │   ├── oracle/generator.py   # Auto-generated deployable test oracles
 │   ├── noise/ibm_backend.py  # Noise profiles + Wilson-score threshold calc
-│   ├── ibm/runner.py         # Aer (fake backend) execution; IBM stub
+│   ├── ibm/runner.py         # Aer (fake backend) and IBM Runtime execution
 │   └── experiments/          # BenchmarkSuite + SafetyOrchestrator
 ├── analysis/                 # visualizer.py, sensitivity.py, app.py (Streamlit)
-├── tests/                    # test_week1/2/3.py (all green)
+├── webapp/                   # FastAPI verification console + landing page
+├── tests/                    # pytest suite
 ├── examples/                 # GHZ, BV-10, QPE, Ising, 7q variational, Grover oracle
-└── paper/                    # Submission drafts (abstract, contributions, outline)
+├── paper/                    # Paper drafts and benchmark write-ups
+├── report/                   # Capstone report (LaTeX source)
+└── final material/           # Submitted report, presentation, poster, video
 ```
 
 ---
@@ -226,21 +233,25 @@ Current honest baseline (seed 42, 24-circuit suite, 5 reps, fake_brisbane noise 
 
 The 20 missed faults are *measurement-invisible by construction* (see below) — the framework detects exactly the class that measurement statistics can detect, with zero false alarms.
 
+**Expanded suite (210 circuits, simulation, 4096 shots).** With the calibrated survival anchor: recall 0.781 and a per-run false-failure rate of 0.020, significantly ahead of the held-out Wilson and Hoeffding baselines after Holm correction and level with a golden-reference oracle. The remaining weak spot is QAOA, which still false-fails 38% of its runs. Details: [`paper/expanded_benchmark_results.md`](paper/expanded_benchmark_results.md).
+
+**Real IBM hardware (24 circuits × 5 reps, derived anchor).** ibm_fez: false failures 0/30, recall 68.9%, precision 100%. ibm_marrakesh: false failures 5/30 (all GHZ, traced to the probe running on different qubits than the circuit), recall 74.4%, precision 93.1%. BV, DJ and Grover were perfect on both devices.
+
 ---
 
 ## Known Limitations
 
 1. **Measurement-invisible faults.** Faults that preserve the target-basis probability distribution cannot be detected from measurement statistics alone. Demonstrated classes: QFT phase errors and missing SWAPs (uniform magnitude spectrum preserved), GHZ entanglement-structure mutations (parity distribution preserved). Detection of these requires phase-sensitive probes (rotated bases, entanglement witnesses) — an open research direction.
-2. **Simulator-validated, hardware pending.** All results use Aer with fake-backend calibration noise models. The IBM Runtime runner is a stub; real-device validation (esp. the ZKC drift study) is the next milestone.
-3. **Threshold learning is in-sample.** `SafetyOrchestrator` currently derives thresholds from the correct circuits of the same run. A hold-out calibration protocol (thresholds from a separate calibration set) is required before publication.
-4. **Single-shot statistics.** Runs are deterministic given a seed but reported without confidence intervals. Publication runs require ≥30 seeds with means ± CI (Wilson/Chernoff) and baselines (fixed, Hoeffding, Wilson-only, no-ZKC).
-5. **No formal theory yet.** The automaton semantics, truncation bound, and anchor soundness need formal statements (paper Phase 2).
+2. **Hardware validation is small-scale.** The 24-circuit suite has run on real IBM devices (ibm_marrakesh and ibm_fez, 5 reps each; see Experimental Validation above), but the larger 210-circuit suite and the calibrated anchor are so far validated in simulation only, and the ZKC drift study on hardware is still open.
+3. **One weak family under the calibrated anchor.** QAOA still false-fails 38% of its runs, and GHZ-6/7 fail 17–21%: these programs have more compiled two-qubit gates than the rest of their family, so a per-gate-type noise model (RZZ vs CX) is the next step.
+4. **Statistics need more circuits, not more reps.** The benchmarks report 95% confidence intervals (12 seeds × 2 reps, paired bootstrap and Holm-corrected McNemar tests), but circuit-level intervals only narrow as the suite grows, so the 210-circuit suite should keep growing.
+5. **Formal theory is partial.** The supported LTL fragment is proved star-free, so every monitor is a counter-free automaton (via the LTL–automata results restated in Bhatia & Kumar), but anchor soundness and the truncation bound are not yet stated as theorems.
 
 ---
 
 ## Research Status
 
-This is an active research project being prepared for submission (IEEE QCE 2026). The proposed contribution, stated honestly:
+This is an active research project being prepared for submission to a 2027 venue. The proposed contribution, stated honestly:
 
 > **A noise-adaptive statistical test-oracle synthesis framework for NISQ executions** — ZKC calibration probes → volume-based anchors → LTL temporal monitoring over measurement windows — with a characterized fault-detectability frontier.
 
@@ -261,8 +272,8 @@ Not claimed: on-chip quantum automata verification, post-classical-scale verific
 
 If you utilize this framework in your research, please cite:
 
-> Agnihotri, Y. (2026). *TempoQ (QFA-LTL): Hardware-Aware Temporal Verification for NISQ Systems.*
+> Agnihotri, Y., Bagga, C., Aggarwal, A., & Singh, G. (2026). *TempoQ (QFA-LTL): Hardware-Aware Temporal Verification for NISQ Systems.* BE Capstone Project (CPG 2026-325), Thapar Institute of Engineering and Technology, Patiala. Mentor: Dr. Ajay Kumar.
 
 ---
 
-**Note:** This project is part of an ongoing research submission for IEEE QCE 2026.
+**Note:** This project is the BE capstone of group CPG 2026-325 and is being prepared as a research paper.
