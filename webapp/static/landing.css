@@ -377,3 +377,39 @@ h3 { font: 620 1.08rem/1.25 var(--ui); letter-spacing: -.005em; }
 html { scroll-behavior: smooth; }
 section[id], #limits { scroll-margin-top: 12px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* ---------- Dec 4 polish ---------- */
+/* Balance the Why copy against the Fig. 1 plate. */
+.why-grid { align-items: center; }
+/* Where the logic comes from: a paper plate like Fig. 1, so it reads as a citation, not a leftover. */
+.theory { position: relative; align-items: center; padding: 30px 34px; border-top: 0; border-radius: 6px; color: var(--paper-ink);
+  background: radial-gradient(120% 140% at 0% 0%, #fbf3df, var(--paper) 55%, #e6d6b4); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 216, 74, .18); }
+.theory::before { content: "Fig. 2"; position: absolute; top: 12px; left: 34px; font: italic .9rem var(--text); color: var(--paper-fail); }
+.theory h3 { margin-top: 14px; color: var(--paper-ink); }
+.theory p { color: var(--paper-dim); }
+.theory code { color: #b04a14; font-weight: 600; }
+/* Result figures: prismatic top edge and an inner glow. */
+.figure { position: relative; overflow: hidden; background: radial-gradient(120% 90% at 0% 0%, rgba(255, 122, 26, .10), transparent 60%), linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .01)); }
+.figure::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--prism); opacity: .8; }
+/* Closing band: an 80s paperback sunburst behind the call to action. */
+.final { padding: 34px 36px; }
+.final::before { inset: -120% -10% -120% 40%; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg at 70% 50%, rgba(255, 255, 255, .22) 0 4deg, transparent 4deg 12deg);
+  -webkit-mask: radial-gradient(closest-side, #000 30%, transparent); mask: radial-gradient(closest-side, #000 30%, transparent); }
+.final::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .35; mix-blend-mode: multiply;
+  background-image: radial-gradient(rgba(26, 13, 5, .35) 1px, transparent 1.3px); background-size: 5px 5px;
+  -webkit-mask: linear-gradient(90deg, #000, transparent 55%); mask: linear-gradient(90deg, #000, transparent 55%); }
+.final p { z-index: 1; }
+.final .button { z-index: 1; }
+.motion .final::before { animation: sunburst 60s linear infinite; }
+@keyframes sunburst { to { transform: rotate(360deg); } }
+/* Demo cards: verdict-coloured top edge on hover. */
+.demos a { position: relative; overflow: hidden; }
+.demos a::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--neon); opacity: 0; transition: opacity 200ms; }
+.demos a:hover::before { opacity: 1; }
+@media (max-width: 720px) { .theory { padding: 40px 20px 22px; } .theory::before { left: 20px; } }
+@media (prefers-reduced-motion: reduce) { .motion .final::before { animation: none; } }
+.theory { align-items: start; padding-top: 44px; }
+.theory h3 { margin-top: 4px; }
+.theory p { color: #3b3150; }
+.theory h3::after { content: "LTL → QFA → runtime monitor"; display: block; margin-top: 12px; font: 500 .9rem/1.4 var(--mono); letter-spacing: 0; color: #b04a14; }

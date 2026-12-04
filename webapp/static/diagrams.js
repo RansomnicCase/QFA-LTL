@@ -62,7 +62,11 @@ export function renderDial(svg, low, high, data) {
       <g id="probe-line" class="probe-line" visibility="hidden"><line x1="${CX}" x2="${CX}" y1="${CY - 256}" y2="${CY - 174}"/></g>
     </g>`;
   }
-  svg.innerHTML = `<path class="dial-outline" d="${arc(0, 1, RADIUS)}"/>
+  svg.innerHTML = `<defs><linearGradient id="dial-band-fill" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#c2321a"/><stop offset=".35" stop-color="#e8641c"/>
+      <stop offset=".68" stop-color="#f2a21f"/><stop offset="1" stop-color="#f5c843"/></linearGradient></defs>
+    <path class="dial-band" d="${arc(0, 1, 222)}"/>
+    <path class="dial-outline" d="${arc(0, 1, RADIUS)}"/>
     <path class="dial-outline inner" d="${arc(0, 1, 205)}"/>
     <path class="dial-outline hairline" d="${arc(0, 1, 184)}"/>
     ${ticks}
