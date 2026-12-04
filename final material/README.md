@@ -8,7 +8,7 @@ of Engineering and Technology, Patiala. Mentor: **Dr. Ajay Kumar**.
 |---|---|---|
 | [`report/`](report/) | `TempoQ_Capstone_Final_Report.pdf`: final capstone report (TIET template) | Final draft, pending mentor sign-off |
 | [`presentation/`](presentation/) | `TempoQ_Capstone_v5.pdf` (present from this), `TempoQ_Capstone_v5.pptx` (editable) | Final |
-| [`poster/`](poster/) | Capstone poster | To be added |
+| [`poster/`](poster/) | `TempoQ_Capstone_Poster.pdf` (A3 print file), `TempoQ_Capstone_Poster.png` (300 dpi), `source/` | Final |
 | [`video/`](video/) | Demo video, or a link to it if over 100 MB | To be added |
 
 The LaTeX source of the report lives in [`/report`](../report/) at the
