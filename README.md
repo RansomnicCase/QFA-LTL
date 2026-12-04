@@ -10,6 +10,7 @@
 [![Tests: 207 passing](https://img.shields.io/badge/tests-207%20passing-2ea44f)](tests/)
 [![IBM hardware](https://img.shields.io/badge/validated%20on-ibm__fez%20%C2%B7%20ibm__marrakesh-052FAD?logo=ibm&logoColor=white)](#results)
 [![Capstone CPG 2026-325](https://img.shields.io/badge/BE%20capstone-CPG%202026--325-f2b33d)](final%20material/)
+[![Live demo](https://img.shields.io/badge/live%20demo-tempoq.onrender.com-46E3B7?logo=render&logoColor=white)](https://tempoq.onrender.com/)
 
 <img src="docs/images/tempoq-landing.jpg" alt="TempoQ landing page: Quantum tests that know how noisy the chip is today" width="100%">
 
@@ -104,6 +105,8 @@ docker compose up                     # then open http://localhost:8001
 ---
 
 ## Web console
+
+**Live demo: [tempoq.onrender.com](https://tempoq.onrender.com/)** (simulator only, free hosting). The first visit after a quiet spell takes about a minute to wake up, and each check takes about a minute on the free tier. Run it locally for instant results.
 
 <img src="docs/images/tempoq-console.jpg" alt="TempoQ console catching a GHZ circuit with a missing CNOT" width="100%">
 
