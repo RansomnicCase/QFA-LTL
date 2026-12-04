@@ -413,3 +413,55 @@ section[id], #limits { scroll-margin-top: 12px; }
 .theory h3 { margin-top: 4px; }
 .theory p { color: #3b3150; }
 .theory h3::after { content: "LTL → QFA → runtime monitor"; display: block; margin-top: 12px; font: 500 .9rem/1.4 var(--mono); letter-spacing: 0; color: #b04a14; }
+
+/* ---------- Dec 4: one night sky below the hero ---------- */
+/* Every chapter after the hero shares a single continuous background, so the
+   page reads as one sky instead of alternating bands. Colour glows are placed
+   along the whole page, not per section, and fade into each other. */
+main { position: relative; isolation: isolate;
+  background:
+    radial-gradient(900px 700px at 88% 6%, rgba(255, 61, 154, .07), transparent 70%),
+    radial-gradient(1000px 700px at 6% 34%, rgba(255, 90, 31, .06), transparent 70%),
+    radial-gradient(1000px 800px at 90% 58%, rgba(61, 224, 255, .055), transparent 70%),
+    radial-gradient(1000px 800px at 8% 82%, rgba(139, 108, 255, .08), transparent 70%),
+    linear-gradient(180deg, var(--space) 0%, #0b0d26 14%, #0c1029 50%, #0b0d26 86%, var(--space) 100%); }
+.why, .how, .proof, .try { background: transparent; }
+/* Chapters are separated by a short, soft spectrum mark instead of a full-width line. */
+.why::before, .how::before, .proof::before, .try::before { left: 50%; right: auto; width: min(240px, 40vw); height: 1px; translate: -50% 0; opacity: .5;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); }
+.why::before { display: none; }
+
+/* Fig. 1 and Fig. 2: night plates in the same glass as the hero monitor,
+   instead of cream paper cut-outs. */
+.explorer, .theory { color: var(--star); rotate: none; border: 1px solid var(--rule-strong); border-radius: 18px;
+  background: radial-gradient(120% 90% at 0% 0%, rgba(255, 122, 26, .08), transparent 55%), linear-gradient(180deg, rgba(20, 17, 42, .82), rgba(9, 8, 20, .9));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 30px 80px -34px rgba(255, 90, 20, .3), inset 0 1px 0 rgba(255, 243, 220, .06); }
+.explorer::after { display: none; }
+.plate-no, .theory::before { color: var(--amber); }
+.explorer figcaption p, .fineprint { color: var(--haze); }
+.fineprint { color: var(--dim); }
+#plot .axis { stroke: var(--haze); stroke-opacity: .6; }
+#plot .grid { stroke: rgba(255, 196, 120, .12); }
+#plot text { fill: var(--dim); }
+#plot .fixed { stroke: var(--cyan); }
+#plot .anchor { stroke: var(--neon-orange); filter: drop-shadow(0 0 4px rgba(255, 122, 26, .7)); }
+#plot .correct { stroke: var(--star); }
+#plot .buggy { stroke: var(--magenta); }
+#plot .line-label { fill: var(--star); }
+#plot .line-label.fixed-label { fill: var(--cyan); }
+#plot .line-label.anchor-label { fill: var(--amber); }
+#plot .line-label.buggy-label { fill: var(--magenta); }
+#plot .cursor { stroke: var(--star); }
+#plot .dot { stroke: #0d0b1c; }
+#plot .reading line { stroke: var(--dim); }
+#plot .reading text { fill: var(--dim); }
+.slider output { color: var(--amber); }
+.slider input { accent-color: var(--neon-orange); }
+.verdicts th, .verdicts td { border-top-color: var(--rule); }
+.verdicts thead th, .verdicts td span { color: var(--dim); }
+.verdicts td[data-verdict="pass"] { color: var(--pass); }
+.verdicts td[data-verdict="fail"] { color: var(--fail); }
+.verdicts td[data-right="false"] span { color: var(--fail); }
+.theory h3 { color: var(--star); }
+.theory p { color: var(--haze); }
+.theory code, .theory h3::after { color: var(--neon-yellow); }
