@@ -1,0 +1,35 @@
+name: Deploy to Hugging Face Space
+
+# Pushes the TempoQ console (simulator only) to a Hugging Face Docker Space.
+# Needs a repository secret HF_TOKEN (a Hugging Face token with write access).
+# Optional repository variable HF_SPACE (default: tempoq).
+on:
+  push:
+    branches: [main]
+    paths: [Dockerfile, requirements-dev.txt, pyproject.toml, verify.py,
+            "src/**", "webapp/**", "examples/**", "deploy/hf-space/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: hf-space
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Sync to Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::warning::HF_TOKEN secret is not set; skipping deploy."
+            exit 0
+          fi
+          pip install -q "huggingface_hub>=0.25"
+          python deploy/hf-space/sync.py --space "${HF_SPACE:-tempoq}"
