@@ -1,0 +1,131 @@
+<!doctype html><html><head><meta charset="utf-8"><title>TempoQ Capstone Poster</title><link rel="stylesheet" href="base.css">
+<style>
+/* Two-ink field guide. Every text size is at least 24 px = 18 pt on the A3 sheet (1587 x 1123 px at 96 px/in). */
+@page{size:420mm 297mm;margin:0}
+:root{--paper:#f0f0ea;--blue:#2e4593;--orange:#ff6c2f;--ink:#1c2250;--soft:#4b5585;--tint:#dfe2ee}
+body{background:var(--paper);color:var(--ink);font-family:Newsreader,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet{background:var(--paper)}
+.ov{mix-blend-mode:multiply}
+/* banner */
+.banner{position:absolute;top:0;left:0;right:0;height:196px;display:grid;grid-template-columns:230px 1fr 230px;align-items:center;padding:0 40px}
+.banner::after{content:"";position:absolute;left:40px;right:40px;bottom:0;height:6px;background:var(--blue)}
+.banner::before{content:"";position:absolute;left:44px;right:36px;bottom:-4px;height:6px;background:var(--orange);mix-blend-mode:multiply}
+.logo img{width:210px;mix-blend-mode:multiply;display:block}
+.title{text-align:center}
+.title .kick{font-family:"Bricolage Grotesque";font-weight:600;font-size:24px;color:var(--orange)}
+.title h1{font-family:"Bricolage Grotesque";font-weight:800;font-size:43px;letter-spacing:-.02em;line-height:1.02;color:var(--blue);margin:4px 0 8px}
+.title p{font-size:24px;line-height:1.2}
+.mark{justify-self:end;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.mark svg{width:120px;height:78px}
+.mark span{font-family:"Bricolage Grotesque";font-weight:800;font-size:34px;letter-spacing:-.03em;color:var(--blue);line-height:1}
+/* columns */
+.cols{position:absolute;top:222px;left:40px;right:40px;bottom:62px;display:grid;grid-template-columns:486px 520px 1fr;gap:38px}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.col+.col{border-left:2px solid var(--tint);padding-left:36px;margin-left:-18px}
+h2{font-family:"Bricolage Grotesque";font-weight:700;font-size:31px;line-height:1.05;letter-spacing:-.015em;color:var(--blue);display:flex;gap:12px;align-items:center}
+h2 b{flex:none;width:38px;height:38px;border-radius:50%;background:var(--orange);mix-blend-mode:multiply;color:var(--paper);display:grid;place-items:center;font-size:24px;font-weight:800}
+p,li{font-size:24px;line-height:1.27}
+.sec p{margin-top:6px}
+ul{list-style:none;margin-top:6px}
+li{padding-left:24px;position:relative;margin-top:3px}
+li::before{content:"";position:absolute;left:2px;top:.5em;width:11px;height:11px;border-radius:50%;background:var(--orange);mix-blend-mode:multiply}
+.cap{font-style:italic;font-size:24px;line-height:1.2;color:var(--soft)}
+.cap b{font-style:normal;font-family:"Bricolage Grotesque";font-weight:700;color:var(--blue)}
+.head{font-family:"Bricolage Grotesque";font-weight:800;font-size:54px;line-height:.92;letter-spacing:-.035em;color:var(--blue);position:relative}
+.head::after{content:attr(data-t);position:absolute;left:4px;top:3px;color:var(--orange);mix-blend-mode:multiply;z-index:0}
+.steps{display:grid;grid-template-columns:44px 1fr;column-gap:14px;row-gap:12px;margin-top:10px;align-items:start}
+.steps i{font-style:normal;font-family:"Bricolage Grotesque";font-weight:800;font-size:28px;color:var(--blue);border:3px solid var(--blue);border-radius:8px;height:44px;display:grid;place-items:center}
+.steps div{font-size:24px;line-height:1.22}
+.steps div strong{font-family:"Bricolage Grotesque";font-weight:700;color:var(--ink)}
+.eq{margin-top:12px;background:var(--blue);color:var(--paper);border-radius:6px;padding:10px 16px;font-size:30px;font-style:italic;text-align:center;position:relative}
+.eq::after{content:"";position:absolute;inset:0;transform:translate(5px,4px);background:var(--orange);mix-blend-mode:multiply;border-radius:6px;z-index:-1}
+.mono{font-family:"IBM Plex Mono";font-size:24px}
+.big{display:flex;align-items:center;gap:18px}
+.big .n{font-family:"Bricolage Grotesque";font-weight:800;font-size:96px;line-height:.8;letter-spacing:-.04em;color:var(--blue);white-space:nowrap}
+.big .n span{color:var(--orange);mix-blend-mode:multiply}
+.qr{display:flex;gap:16px;align-items:center}
+.qr svg{width:120px;height:120px;flex:none}
+.foot{position:absolute;left:40px;right:40px;bottom:16px;font-size:24px;line-height:1.1;color:var(--soft);white-space:nowrap}
+.foot i{font-style:italic}
+</style></head><body>
+<div class="sheet">
+<header class="banner">
+  <div class="logo"><img src="tiet_logo.png" alt="Thapar Institute of Engineering and Technology"></div>
+  <div class="title">
+    <div class="kick">Capstone Project, CPG 2026-325</div>
+    <h1>TempoQ: Noise-Adaptive Temporal Verification<br>of Quantum Programs on NISQ Hardware</h1>
+    <p>Yash Agnihotri, Chirag Bagga, Akshat Aggarwal, Gursimar Singh<br>Mentor: Dr. Ajay Kumar &nbsp;|&nbsp; Computer Science and Engineering Department, TIET Patiala</p>
+  </div>
+  <div class="mark">
+    <svg viewBox="0 0 52 34" fill="none" stroke-linecap="round"><g stroke="#2e4593"><circle cx="15" cy="15" r="11.5" stroke-width="3"/><ellipse cx="15" cy="15" rx="11.5" ry="4" transform="rotate(-18 15 15)" stroke-width="1.3" stroke-opacity=".5"/><path d="M15 15 19.8 9.4" stroke-width="1.6"/><path d="M21 25.5c2.2 2.6 4.6 3.5 8 3.5h18" stroke-width="3"/><path d="M34.5 29v-4M40.5 29v-4" stroke-width="2.2"/></g><circle cx="20.6" cy="8.6" r="3.4" fill="#ff6c2f" style="mix-blend-mode:multiply"/><path d="M47 29V20" stroke="#ff6c2f" stroke-width="3" style="mix-blend-mode:multiply"/></svg>
+    <span>TempoQ</span>
+  </div>
+</header>
+
+<main class="cols">
+ <section class="col">
+  <svg id="sph" width="486" height="244" viewBox="0 0 486 244"></svg>
+  <p class="cap" style="margin-top:-10px"><b>Fig. 1.</b> Noise pulls a qubit's state inward, so the probabilities we measure fall.</p>
+  <div class="head" data-t="Catch the bug, not the noise.">Catch the bug, not the noise.</div>
+  <div class="sec"><h2><b>1</b>The problem</h2>
+   <p>A quantum program answers with a probability, and chip noise shifts it every day. A fixed pass mark fails good programs on noisy days and passes bugs on quiet ones.</p></div>
+  <div class="sec"><h2><b>2</b>Objectives</h2>
+   <ul><li>Write “correct” as a temporal rule</li><li>Set the pass mark from today's noise</li><li>Test on 210 circuits and real IBM chips</li><li>Ship it as a tool anyone can run</li></ul></div>
+ </section>
+
+ <section class="col">
+  <div class="sec"><h2><b>3</b>How TempoQ decides</h2>
+   <div class="steps">
+    <i>a</i><div><strong>Write the rule.</strong> For example <span class="mono">G(prob(|11⟩)&gt;0.85)</span>, in an LTL fragment from Bhatia and Kumar [1].</div>
+    <i>b</i><div><strong>Probe the chip.</strong> A 4,096-shot Bell test measures today's loss ε.</div>
+    <i>c</i><div><strong>Set the pass mark.</strong> Discount the ideal answer by noise and circuit size V, minus a sampling margin.</div>
+    <i>d</i><div><strong>Watch in windows.</strong> Each window of shots writes one letter; an automaton reads them and returns pass or fail with the reason.</div>
+   </div>
+   <div class="eq">τ = p<sub>ideal</sub> · (1 − ε)<sup>V</sup> − margin</div>
+   <p class="cap" style="margin-top:8px"><b>Fig. 2.</b> The pass mark τ moves with the chip.</p></div>
+  <div class="sec"><h2><b>4</b>Results on 210 circuits</h2>
+   <svg id="rec" width="520" height="186" viewBox="0 0 520 186" style="margin-top:8px"></svg>
+   <p class="cap"><b>Fig. 3.</b> Bugs caught out of 163 seeded faults, simulated IBM noise, calibrated anchor.</p></div>
+ </section>
+
+ <section class="col">
+  <div class="big"><div class="n">0<span>/</span>37</div><p>correct programs wrongly failed on the benchmark</p></div>
+  <div class="sec"><h2><b>5</b>On real IBM chips</h2>
+   <svg id="hw" width="430" height="236" viewBox="0 0 430 236" style="margin-top:8px"></svg>
+   <p class="cap"><b>Fig. 4.</b> 120 verdicts per chip, derived anchor. Different noise, same recall.</p></div>
+  <div class="sec"><h2><b>6</b>What we learned</h2>
+   <ul><li>Noise must be measured every run.</li><li>18% of bugs no measurement can see; we flag them openly.</li><li>QAOA still false-fails 38% of runs.</li></ul></div>
+  <div class="sec qr"><svg id="qr"></svg><p><span style="font-family:'Bricolage Grotesque';font-weight:700;color:var(--blue)">Python, Qiskit, Lark, FastAPI.</span> Library, CLI and web console, 207 tests.</p></div>
+ </section>
+</main>
+<div class="foot">[1] A. S. Bhatia, A. Kumar, “On relation between linear temporal logic and quantum finite automata,” <i>J. Logic, Language and Information</i> 29(2), 2020.</div>
+</div>
+<script>
+const NS='http://www.w3.org/2000/svg';function el(p,t,a,x){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;p.appendChild(e);return e}
+const B='#2e4593',O='#ff6c2f',I='#1c2250',F="Bricolage Grotesque";
+// Fig 1: halftone Bloch sphere
+const s=document.getElementById('sph');const cx=140,cy=124,R=114;
+const go=el(s,'g',{fill:O,style:'mix-blend-mode:multiply'}),gb=el(s,'g',{fill:B,style:'mix-blend-mode:multiply'});
+for(let y=0;y<=244;y+=9)for(let x=0;x<=320;x+=9){const d=Math.hypot(x-cx-40,y-cy+40)/160;if(d<1)el(go,'circle',{cx:x+2,cy:y+2,r:(1-d)*3.9})}
+for(let y=cy-R;y<=cy+R;y+=7)for(let x=cx-R;x<=cx+R;x+=7){const dx=(x-cx)/R,dy=(y-cy)/R,rr=dx*dx+dy*dy;if(rr>1)continue;const z=Math.sqrt(1-rr);const l=Math.max(0,dx*.5-dy*.55+z*.67);el(gb,'circle',{cx:x,cy:y,r:Math.max(.35,(1-l)*3.3)})}
+el(s,'ellipse',{cx,cy,rx:R,ry:32,fill:'none',stroke:I,'stroke-width':1.6,'stroke-dasharray':'3 5'});
+const ix=cx+56,iy=cy-92,nx=cx+34,ny=cy-55;
+el(s,'line',{x1:cx,y1:cy,x2:ix,y2:iy,stroke:I,'stroke-width':3});el(s,'circle',{cx:ix,cy:iy,r:11,fill:O,stroke:I,'stroke-width':2});
+el(s,'circle',{cx:nx,cy:ny,r:9,fill:'#f0f0ea',stroke:I,'stroke-width':3});el(s,'circle',{cx,cy,r:4,fill:I});
+el(s,'line',{x1:ix+16,y1:iy-2,x2:300,y2:iy-2,stroke:I,'stroke-width':1.5});el(s,'text',{x:306,y:iy+6,'font-family':F,'font-size':24,'font-weight':600,fill:I},'ideal state');
+el(s,'line',{x1:nx+14,y1:ny,x2:300,y2:ny+34,stroke:I,'stroke-width':1.5});el(s,'text',{x:306,y:ny+42,'font-family':F,'font-size':24,'font-weight':600,fill:I},"today's chip");
+// Fig 3: recall bars
+const r=document.getElementById('rec');const rows=[['TempoQ',.781,1],['Wilson',.732],['Hoeffding',.724],['Fixed mark',.313]];const X0=140,W=300;
+[0,.5,1].forEach(v=>{el(r,'line',{x1:X0+W*v,y1:0,x2:X0+W*v,y2:166,stroke:'#c9cde0','stroke-width':1.5})});
+rows.forEach(([n,v,u],i)=>{const y=6+i*40;el(r,'text',{x:0,y:y+24,'font-family':F,'font-size':24,'font-weight':u?700:400,fill:I},n);el(r,'rect',{x:X0,y:y+3,width:W*v,height:28,fill:u?O:B,opacity:u?1:.55,style:'mix-blend-mode:multiply'});el(r,'text',{x:X0+W*v+8,y:y+25,'font-family':F,'font-size':24,'font-weight':700,fill:I},(v*100).toFixed(1)+'%')});
+el(r,'text',{x:X0,y:186,'font-family':F,'font-size':24,fill:'#4b5585'},'0');el(r,'text',{x:X0+W,y:186,'text-anchor':'middle','font-family':F,'font-size':24,fill:'#4b5585'},'100%');
+// Fig 4: hardware grouped bars
+const h=document.getElementById('hw');const g=[['Bugs caught',[.778,.778]],['Good programs passed',[1,25/30]]];const H0=0,HW=300;
+el(h,'rect',{x:0,y:2,width:24,height:24,fill:B,opacity:.85});el(h,'text',{x:32,y:22,'font-family':F,'font-size':24,fill:I},'ibm_fez');
+el(h,'rect',{x:150,y:2,width:24,height:24,fill:O,style:'mix-blend-mode:multiply'});el(h,'text',{x:182,y:22,'font-family':F,'font-size':24,fill:I},'ibm_marrakesh');
+g.forEach(([n,vs],i)=>{const y=40+i*98;el(h,'text',{x:0,y:y+22,'font-family':F,'font-size':24,'font-weight':600,fill:I},n);
+ vs.forEach((v,j)=>{const yy=y+34+j*30;el(h,'rect',{x:0,y:yy,width:HW*v,height:24,fill:j?O:B,opacity:j?1:.85,style:'mix-blend-mode:multiply'});el(h,'text',{x:HW*v+8,y:yy+21,'font-family':F,'font-size':24,'font-weight':700,fill:I},i&&j?'25/30':i?'30/30':(v*100).toFixed(1)+'%')})});
+// QR
+</script>
+<script src="qr.js"></script>
+</body></html>
