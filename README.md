@@ -243,15 +243,15 @@ The 20 missed faults are *measurement-invisible by construction* (see below) —
 
 1. **Measurement-invisible faults.** Faults that preserve the target-basis probability distribution cannot be detected from measurement statistics alone. Demonstrated classes: QFT phase errors and missing SWAPs (uniform magnitude spectrum preserved), GHZ entanglement-structure mutations (parity distribution preserved). Detection of these requires phase-sensitive probes (rotated bases, entanglement witnesses) — an open research direction.
 2. **Hardware validation is small-scale.** The 24-circuit suite has run on real IBM devices (ibm_marrakesh and ibm_fez, 5 reps each; see Experimental Validation above), but the larger 210-circuit suite and the calibrated anchor are so far validated in simulation only, and the ZKC drift study on hardware is still open.
-3. **Threshold learning is in-sample.** `SafetyOrchestrator` currently derives thresholds from the correct circuits of the same run. A hold-out calibration protocol (thresholds from a separate calibration set) is required before publication.
-4. **Single-shot statistics.** Runs are deterministic given a seed but reported without confidence intervals. Publication runs require ≥30 seeds with means ± CI (Wilson/Chernoff) and baselines (fixed, Hoeffding, Wilson-only, no-ZKC).
-5. **No formal theory yet.** The automaton semantics, truncation bound, and anchor soundness need formal statements (paper Phase 2).
+3. **One weak family under the calibrated anchor.** QAOA still false-fails 38% of its runs, and GHZ-6/7 fail 17–21%: these programs have more compiled two-qubit gates than the rest of their family, so a per-gate-type noise model (RZZ vs CX) is the next step.
+4. **Statistics need more circuits, not more reps.** The benchmarks report 95% confidence intervals (12 seeds × 2 reps, paired bootstrap and Holm-corrected McNemar tests), but circuit-level intervals only narrow as the suite grows, so the 210-circuit suite should keep growing.
+5. **Formal theory is partial.** The supported LTL fragment is proved star-free, so every monitor is a counter-free automaton (via the LTL–automata results restated in Bhatia & Kumar), but anchor soundness and the truncation bound are not yet stated as theorems.
 
 ---
 
 ## Research Status
 
-This is an active research project being prepared for submission (IEEE QCE 2026). The proposed contribution, stated honestly:
+This is an active research project being prepared for submission to a 2027 venue. The proposed contribution, stated honestly:
 
 > **A noise-adaptive statistical test-oracle synthesis framework for NISQ executions** — ZKC calibration probes → volume-based anchors → LTL temporal monitoring over measurement windows — with a characterized fault-detectability frontier.
 
@@ -272,8 +272,8 @@ Not claimed: on-chip quantum automata verification, post-classical-scale verific
 
 If you utilize this framework in your research, please cite:
 
-> Agnihotri, Y. (2026). *TempoQ (QFA-LTL): Hardware-Aware Temporal Verification for NISQ Systems.*
+> Agnihotri, Y., Bagga, C., Aggarwal, A., & Singh, G. (2026). *TempoQ (QFA-LTL): Hardware-Aware Temporal Verification for NISQ Systems.* BE Capstone Project (CPG 2026-325), Thapar Institute of Engineering and Technology, Patiala. Mentor: Dr. Ajay Kumar.
 
 ---
 
-**Note:** This project is part of an ongoing research submission for IEEE QCE 2026.
+**Note:** This project is the BE capstone of group CPG 2026-325 and is being prepared as a research paper.
