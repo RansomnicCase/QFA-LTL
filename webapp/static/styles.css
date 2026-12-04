@@ -433,3 +433,35 @@ html { scroll-behavior: smooth; scroll-padding-top: 16px; }
   html { scroll-behavior: auto; }
   .segmented::before { transition: none; }
 }
+
+/* --- Vintage instrument finish (Dec 4 polish) ------------------------ */
+/* Aged paper: warm vignette plus a fine fibre grain, like a lab plate. */
+body {
+  background:
+    radial-gradient(1200px 700px at 30% 18%, rgba(255, 196, 120, .16), transparent 62%),
+    radial-gradient(1400px 900px at 50% 120%, rgba(120, 80, 30, .10), transparent 60%),
+    var(--paper);
+}
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: .32; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* Prismatic hairline under the masthead, echoing the landing page dividers. */
+.masthead { position: relative; border-bottom-color: transparent; }
+.masthead::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+  background: linear-gradient(90deg, #d23a7c, #e8641c, #f2b33d, #3aa776, #2e9bc0, #6b55d9); opacity: .8; }
+/* The dial gets a coloured meter band, like an old analogue gauge face. */
+.dial-band { fill: none; stroke: url(#dial-band-fill); stroke-width: 11; opacity: .9; }
+.plot::before { content: ""; position: absolute; inset: 6% 12% 18%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(242, 162, 31, .20), rgba(232, 100, 28, .06) 60%, transparent); filter: blur(8px); }
+/* Run button in the landing page's neon, with a warm glow. */
+.run-button { background: linear-gradient(100deg, #c2321a, #e8641c 40%, #f2a21f 80%, #f5c843); color: #1a0d05;
+  box-shadow: 0 10px 28px -12px rgba(232, 100, 28, .8), inset 0 1px 0 rgba(255, 255, 255, .35); background-size: 140% 100%; background-position: 0 0;
+  transition: background-position 400ms var(--fast), box-shadow 220ms, transform 160ms ease; }
+.run-button:hover { background: linear-gradient(100deg, #c2321a, #e8641c 40%, #f2a21f 80%, #f5c843); background-size: 140% 100%; background-position: 100% 0;
+  box-shadow: 0 14px 34px -10px rgba(232, 100, 28, .95), inset 0 1px 0 rgba(255, 255, 255, .35); }
+/* Demo cards lift onto a slightly lighter sheet with a coloured edge. */
+.demo { position: relative; background: rgba(255, 252, 244, .5); box-shadow: 0 1px 0 rgba(23, 30, 56, .04); }
+.demo::before { content: ""; position: absolute; left: -1px; right: -1px; top: -1px; height: 3px; background: linear-gradient(90deg, #c2321a, #f2a21f); opacity: 0; transition: opacity 200ms; }
+.demo:hover:enabled { background: #fffaf0; box-shadow: 0 16px 30px -18px rgba(120, 60, 20, .45); }
+.demo:hover:enabled::before { opacity: 1; }
