@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="webapp/static/logo.svg" alt="TempoQ logo" height="64">
-
 # TempoQ
 
 **Noise-adaptive pass/fail verification of quantum circuits against temporal specifications**
